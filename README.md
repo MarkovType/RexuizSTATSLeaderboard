@@ -38,7 +38,7 @@ Pages: `/` home (champions, recent matches), `/matches`, `/match/<id>`,
 cd ../rexuiz/gmqcc && make
 # game mod
 cd ../1vs1 && make QCC=../rexuiz/gmqcc/gmqcc        # -> 1vs1.dat, cl_1vs1-*.pk3, 1vs1.cfg, menu.dat
-# engine — crypto is OPTIONAL:
+# engine — crypto is OPTIONAL, but RECOMMENDED if you wanna use it with RexuizSTATSLeaderboard (if you want to use RSL without crypto, see The Watcher):
 cd ../rexuiz/DarkPlacesRM && make sv-rexuiz           # plain build, no crypto
 # with d0_blind_id (needed for native signed push):
 cd ../rexuiz && make BUILD_D0_BLIND_ID=yes            # builds libs/<target>/lib/libd0_blind_id.so.0 (needs gmp)
@@ -64,7 +64,7 @@ https://github.com/divVerent/d0_blind_id, BSD-3-Clause, vendored in
 `rexuiz/d0_blind_id/`). The **CA** signs each game server's ID; the stats
 host only needs the CA *public* key.
 
-1. **CA owner** generates the CA once (see `~/Documents/Informatique/Serveur/dm-stats-ca/`):
+1. **CA owner** generates the CA once (see `../dm-stats-ca/`):
    builds `key_0.d0pk` (public CA — distribute freely) and `ca_0.d0si`
    (private CA — never distribute, mode 600). The CA public fingerprint
    (e.g. `k3GDzqB1OyFNiu8zaF1fQGvMJ5U8QMlKUK+Yyiv7Zwk=`) is shown at
@@ -117,6 +117,35 @@ with `sv_dm_stats 1`, `set g_dm_timelimit "1"`, a map in `data/maps/`), then:
 
 Watch the server log for `dmstats:` lines at each match end, then check
 `http://127.0.0.1:5001/matches`.
+
+## CA signing service (VPS, port 18080)
+
+Game servers get their ID signed by the CA once, via the engine console:
+`crypto_keygen 0 http://179.237.110.37:18080/?ca=0&key=`
+
+The service itself is a tiny C program (`rexuiz/d0_blind_id/caserver/caserver.c`,
+built from the vendored d0_blind_id sources) running as user `dmca` under
+`dm-ca-sign.service` on the stats VPS:
+
+```bash
+# on the VPS (once)
+sudo useradd -m -r -s /usr/sbin/nologin dmca
+sudo apt-get install -y libgmp-dev gcc
+sudo mkdir -p /opt/dm-ca
+# copy rexuiz/d0_blind_id/ + dm-stats-ca/ca_0.d0si there, then:
+sudo -u dmca bash -c 'cd /opt/dm-ca && gcc -O2 -o caserver-bin caserver/caserver.c d0.c d0_blind_id.c d0_bignum-gmp.c d0_iobuf.c d0_rijndael.c sha2.c -I. -lgmp'
+# /etc/systemd/system/dm-ca-sign.service:
+#   [Service] User=dmca, WorkingDirectory=/opt/dm-ca,
+#   ExecStart=/opt/dm-ca/caserver-bin /opt/dm-ca/ca_0.d0si 18080
+sudo systemctl enable --now dm-ca-sign.service
+sudo ufw allow 18080/tcp
+```
+
+**It does not need to run all the time**: it is only contacted during
+`crypto_keygen` (one-time ID signing per game server). You can
+`sudo systemctl stop dm-ca-sign` when no new server is being onboarded and
+start it again when needed. The already-signed `key_0.d0si` files keep
+working regardless.
 
 ## Keys & multi-server (operator/admin)
 
