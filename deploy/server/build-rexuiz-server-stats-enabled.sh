@@ -213,7 +213,12 @@ ln -sf libd0_rijndael.so.0 "$DEST/libd0_rijndael.so"
 cp "$LIBDIR/crypto-keygen-standalone" "$DEST/" 2>/dev/null || true
 cp "$SRC/1vs1/1vs1.dat" "$SRC/1vs1/1vs1.cfg" "$SRC/1vs1/menu.dat" "$DEST/data/"
 for p in "$SRC/1vs1"/cl_1vs1-*.pk3; do cp "$p" "$DEST/data/"; done
-[ -d /jeux/Rexuiz/data ] && cp -n /jeux/Rexuiz/data/*.pk3 "$DEST/data/" 2>/dev/null || true
+for srcdir in "${GAME_ROOT:-/run/media/system/jeux/Rexuiz}/data" "$HOME/.local/share/rexuiz/data" /jeux/Rexuiz/data /run/media/system/jeux/Rexuiz/data; do
+    if [ -d "$srcdir" ] && ls "$srcdir"/*.pk3 >/dev/null 2>&1; then
+        cp -n "$srcdir"/*.pk3 "$DEST/data/" 2>/dev/null || true
+        break
+    fi
+done
 [ -f "$ROOT/dm-stats-ca/key_0.d0pk" ] && cp "$ROOT/dm-stats-ca/key_0.d0pk" "$DEST/key_0.d0pk"
 cat > "$DEST/run.sh" <<'EOS'
 #!/bin/sh
