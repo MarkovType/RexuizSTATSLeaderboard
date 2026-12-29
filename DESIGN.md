@@ -106,7 +106,7 @@ Notes:
 - Send the **raw colored** nickname and let the website strip color codes; do not lose information at the source.
 - IP identity signal: send the client's raw IP to the ingest API over HTTPS, where it is hashed with a single deployment-wide secret and the raw value is discarded (never persisted or logged). Correlating hashes across servers requires one shared salt, and an unsalted IPv4 hash is brute-forceable, so hashing should happen ingest-side, not server-side. Used only to generate alias-merge suggestions and smurf/ban-evasion flags; never an automatic merge, never displayed. Optional per server via `sv_dm_stats_send_ip`.
 
-### 3.4 Transport: `uri_get`
+### 3.4 Transport: `crypto_uri_postbuf` (#513, keyid)
 
 DarkPlaces and its forks expose an HTTP client to QuakeC. At match end:
 
@@ -154,7 +154,7 @@ void DMStats_MatchEnd()
 
 A Flask blueprint in the new project (separate repo or the `app/` folder of a sibling project):
 
-- `POST /api/matches` with the API key in an `Authorization` header.
+- `POST /api/matches` with `X-D0-Blind-ID-Detached-Signature` (d0_blind_id, key slot `sv_dm_stats_keyid`); the ingest verifies against the CA public key and the registered server ID fingerprint. Watcher fallback uses `X-Signature` HMAC.
 - Validation: schema version check, required fields, sane ranges (score >= 0 unless the game allows negative, duration <= timelimit + slack, per-weapon hits <= shots).
 - Deduplication: unique constraint on `(server_key_id, match_id)` plus a content hash; duplicate POSTs return `200 idempotent`.
 - After storing, recompute affected player aggregates and ratings synchronously (a match is small data; this keeps the DB consistent without background jobs).
@@ -176,7 +176,7 @@ erDiagram
 
 | Table | Purpose |
 | --- | --- |
-| `servers` | Registered servers: `key_id`, name, API key hash, first/last seen |
+| `servers` | Registered servers: `key_id` (server ID fingerprint), name, first/last seen |
 | `matches` | One row per match: match_id, server_id, gametype, map, started_at, duration, timelimit, fraglimit, content_hash (unique with server) |
 | `match_players` | Per-player row: alias_id, team, score, frags, deaths, suicides, teamkills, damage dealt/received, playtime, winner, is_bot |
 | `match_player_weapons` | Per-weapon row: player row, weapon name, shots, hits, kills, deaths, damage |

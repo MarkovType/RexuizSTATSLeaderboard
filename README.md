@@ -12,16 +12,16 @@ ingest API at match end; a read-only website renders the resulting SQLite DB.
 |---|---|
 | `../1vs1/` (fork: `github.com/MarkovType/1vs1`) | game mod with the `dmstats` module (`qcsrc/server/dmstats.qc`) |
 | `../DarkPlacesRM/`, `../rexuiz/` | engine + packaging to build `rexuiz-dedicated` |
-| `app/ingest.py` | **only DB writer**: `POST /api/matches` (port 5000), d0_blind_id detached-signature auth (`X-D0-Blind-ID-Detached-Signature` from the game server, verified against the registered public-key fingerprint — no secret is ever sent), dedup, Elo ratings |
+| `app/ingest.py` | **only DB writer**: `POST /api/matches` (port 5000), d0_blind_id detached-signature auth (`X-D0-Blind-ID-Detached-Signature`, verified against the registered public-key fingerprint — no secret is ever sent), dedup, Elo ratings |
 | `app/ratings.py`, `app/alias_merger.py` | rating recomputation, alias merging |
 | `website/app.py` | read-only Flask UI (port 5001) |
-| `watcher/watcher.py` | **run on each game-server host** — replays its JSONL/log fallback to the ingest, signing each report with `DM_STATS_KEY` |
+| `watcher/watcher.py` | **run on each game-server host** — replays its JSONL/log fallback to the ingest (HMAC-signed with `DM_STATS_KEY`) |
 
 ## Run (stats host)
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-export DM_STATS_KEYS="<key>=Server One"   # never devkey1 in production
+export DM_STATS_FPS="<server-pubkey-fingerprint>=Server One"   # see "Keys" below
 export DM_STATS_SALT="<random secret>"
 .venv/bin/python app/ingest.py            # http://127.0.0.1:5000
 .venv/bin/python website/app.py           # http://127.0.0.1:5001
@@ -31,22 +31,83 @@ Pages: `/` home (champions, recent matches), `/matches`, `/match/<id>`,
 `/leaderboard?gametype=`, `/players`, `/player/<id>` (incl. K/D graph),
 `/maps`, `/map/<name>`.
 
-## Run (game server)
+## Build & run (game server)
 
 ```bash
-# build
-cd ../rexuiz/gmqcc && make            # gmqcc compiler
-cd ../1vs1 && make QCC=../rexuiz/gmqcc/gmqcc
-cd ../rexuiz/DarkPlacesRM && make sv-rexuiz
+# gmqcc (QuakeC compiler) — once per build host
+cd ../rexuiz/gmqcc && make
+# game mod
+cd ../1vs1 && make QCC=../rexuiz/gmqcc/gmqcc        # -> 1vs1.dat, cl_1vs1-*.pk3, 1vs1.cfg, menu.dat
+# engine — crypto is OPTIONAL:
+cd ../rexuiz/DarkPlacesRM && make sv-rexuiz           # plain build, no crypto
+# with d0_blind_id (needed for native signed push):
+cd ../rexuiz && make BUILD_D0_BLIND_ID=yes            # builds libs/<target>/lib/libd0_blind_id.so.0 (needs gmp)
+cd DarkPlacesRM && make sv-rexuiz DP_LINK_CRYPTO=shared LIB_CRYPTO="-L../libs/linux64/lib -ld0_blind_id"
 # deploy into game data/: 1vs1.dat, 1vs1.cfg, menu.dat, cl_1vs1-*.pk3, rexuiz-dedicated
-# server.cfg: exec 1vs1.cfg, then sv_dm_stats 1 + sv_dm_stats_key "<key>" etc.
+# plus the runtime lib: libs/linux64/lib/libd0_blind_id.so.0 next to the binary (or in LD_LIBRARY_PATH)
 ```
+
+`server.cfg` (first line `exec 1vs1.cfg`):
+
+```
+sv_dm_stats 1
+set sv_dm_stats_http 1                      # native signed push (needs crypto build + key)
+set sv_dm_stats_keyid 0                     # key slot: key_0.d0pk/key_0.d0si in the engine basedir
+set sv_dm_stats_url "https://stats.example.com/api/matches"
+set sv_dm_stats_send_ip 1
+```
+
+## Step-by-step: give a game server the stats-server CA public key
+
+Auth is d0_blind_id blind signatures (library:
+https://github.com/divVerent/d0_blind_id, BSD-3-Clause, vendored in
+`rexuiz/d0_blind_id/`). The **CA** signs each game server's ID; the stats
+host only needs the CA *public* key.
+
+1. **CA owner** generates the CA once (see `~/Documents/Informatique/Serveur/dm-stats-ca/`):
+   builds `key_0.d0pk` (public CA — distribute freely) and `ca_0.d0si`
+   (private CA — never distribute, mode 600). The CA public fingerprint
+   (e.g. `k3GDzqB1OyFNiu8zaF1fQGvMJ5U8QMlKUK+Yyiv7Zwk=`) is shown at
+   generation and printed by `crypto_keys` on any host that loads it.
+2. **On each game server**, place the CA public key in the engine basedir:
+   `cp key_0.d0pk <basedir>/key_0.d0pk` (verified at startup:
+   `Loaded public key key_0.d0pk (fingerprint: …)`).
+3. **On the game server**, generate its own signed ID:
+   `crypto_keygen 0 http://<ca-service-url>/?ca=0&key=` in the server
+   console → writes `key_0.d0si` (private, stays on the server). The
+   server's public ID fingerprint is printed by `crypto_keys`.
+4. **On the stats host**, register that fingerprint:
+   `DM_STATS_FPS="<server-id-fingerprint>=Server Name"` in `.env`,
+   restart `dm_ingest`. Ingest then verifies the
+   `X-D0-Blind-ID-Detached-Signature` header on every report against the
+   CA public key + registered fingerprint.
+
+Without a crypto build, skip steps 2–4 and use the **watcher** instead
+(HMAC with `DM_STATS_KEY`, see below) — `sv_dm_stats_http 0`.
+
+## The watcher: where it runs and when it is needed
+
+`watcher/watcher.py` runs **on the game-server host**, not on the stats host:
+
+```bash
+export DM_STATS_KEY="<shared secret>"
+export DM_STATS_URL="https://stats.example.com/api/matches"
+export DM_STATS_FALLBACK="$HOME/games/rexuiz/data/dm_stats_pending.jsonl"
+.venv/bin/python watcher/watcher.py &
+# or via systemd: deploy/rexuiz-stats-watcher.{service,timer}
+```
+
+Used whenever the engine's direct push is unavailable (no crypto build,
+libcurl fails). The game server always writes each report to
+`dm_stats_pending.jsonl` / `DMSTATS_JSON_BEGIN…END` log markers; the watcher
+tails it, signs each line (`X-Signature: HMAC-SHA256(body, key)`), POSTs to
+the ingest, and deletes forwarded lines. Data path:
+**game server → local JSONL → watcher (same host) → ingest (stats host)**.
 
 ## Testing locally
 
-Assemble `~/games/rexuiz-test/data/` with the pk3s + built mod files +
-`server.cfg` (`sv_dm_stats 1`, `set g_dm_timelimit "1"`, key `devkey1` —
-dev only), drop a map into `data/maps/`, then:
+Assemble `~/games/rexuiz-test/data/` (pk3s + built mod files + `server.cfg`
+with `sv_dm_stats 1`, `set g_dm_timelimit "1"`, a map in `data/maps/`), then:
 
 ```bash
 .venv/bin/python app/ingest.py &                                   # :5000
@@ -54,56 +115,17 @@ dev only), drop a map into `data/maps/`, then:
 ../rexuiz/DarkPlacesRM/rexuiz-dedicated -basedir ~/games/rexuiz-test -dedicated +map <name>
 ```
 
-Watch the server log for `dmstats:` lines at each 1-minute match end; the
-report lands in the JSONL fallback / `DMSTATS_JSON_BEGIN…END` log markers
-(pure-QC transport) or goes straight via HTTP if `sv_dm_stats_http 1` works.
-
-## The watcher: where it runs and when it is needed
-
-`watcher/watcher.py` runs **on the game-server host** (or anywhere with access
-to its data dir), not on the stats host:
-
-```bash
-# on the game server
-export DM_STATS_KEY="<this server's key>"
-export DM_STATS_URL="https://stats.example.com/api/matches"
-export DM_STATS_FALLBACK="$HOME/games/rexuiz/data/dm_stats_pending.jsonl"
-.venv/bin/python watcher/watcher.py &
-# or via systemd: deploy/rexuiz-stats-watcher.{service,timer}
-```
-
-It is used whenever the **engine's direct HTTP push is unavailable or fails**
-(`sv_dm_stats_http 1` but the dedicated build's libcurl `uri_post` errors —
-the case we hit locally). The game server always writes each report to
-`dm_stats_pending.jsonl` (or the log markers) as a fallback; the watcher
-tails that file, signs each line, and
-POSTs it to the ingest, deleting forwarded lines. So the data path is:
-**game server → local JSONL → watcher (same host) → ingest (stats host)**.
-If the direct push works, the watcher is just a harmless safety net.
-
-Ingest smoke test (signed):
-
-```bash
-BODY='{"schema_version":1,"match_id":"test-1","gametype":"dm","map":"aggressor","players":[{"nickname":"^1Alice^7","score":5,"frags":5,"deaths":2,"playtime":60,"winner":true,"weapons":{"shotgun":{"shots":10,"hits":5,"kills":3,"deaths":1,"damage":300}}}]}'
-# signed by the game server itself via crypto_uri_postbuf(#513, keyid);
-# to smoke-test by hand you need a d0_blind_id signature — see below
-```
-
-Then check `http://127.0.0.1:5001/matches`.
+Watch the server log for `dmstats:` lines at each match end, then check
+`http://127.0.0.1:5001/matches`.
 
 ## Keys & multi-server (operator/admin)
 
-- Generate per-server keys: `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`.
-- Game servers hold a d0_blind_id private key (`key_0.d0si`, generated with
-  the engine's `crypto_keygen 0 <ca-url>`); the stats host registers the
-  **public-key fingerprint** (e.g. `1hHO8Npg…=DM Server One`) via
-  `DM_STATS_KEYS`/`DM_STATS_FPS`. Reports arrive with
-  `X-D0-Blind-ID-Detached-Signature` and are verified against that
-  fingerprint — no secret ever crosses the wire. Library:
-  https://github.com/divVerent/d0_blind_id (BSD-3-Clause), vendored in
-  `rexuiz/d0_blind_id/` and built by the rexuiz Makefile.
+- CA: generate once, keep `ca_0.d0si` secret, distribute `key_0.d0pk`.
+- Per game server: `crypto_keygen` against the CA → `key_0.d0si`; register
+  its ID fingerprint in `DM_STATS_FPS="<fp>=Label,..."` on the stats host.
+- Revoke = remove the fingerprint from `DM_STATS_FPS` + restart ingest.
 - Matches dedup on `(server_fp, match_id)` — many servers, one endpoint.
-- `devkey1` is a **dev-only** default; never use it on a public instance.
-- Revoke = remove from `DM_STATS_KEYS` + restart ingest (instant 401).
+- Watcher fallback keys: `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`
+  per server, set as `DM_STATS_KEY` on the game host; `devkey1` is dev-only.
 
 See **DESIGN.md** for the architecture in depth.
