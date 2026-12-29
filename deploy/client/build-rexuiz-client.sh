@@ -10,10 +10,10 @@
 #
 # Usage: ./build-rexuiz-client.sh [output-dir]   (default: ../client-out)
 set -eu
-ROOT="$(cd "$(dirname "$0")/../.." && pwd)"     # project root (parent of deploy/)
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"     # stats dir (parent of deploy/)
 OUT="${1:-$ROOT/client-out}"
-SRC="$ROOT/build/src"
-SERVER_LIBS="${SERVER_LIBS:-$ROOT/build/libs}"
+SRC="${SRC_DIR:-$(cd "$(dirname "$0")/../server" 2>/dev/null && pwd)/build/src}"
+SERVER_LIBS="${SERVER_LIBS:-$(cd "$(dirname "$0")/../server" 2>/dev/null && pwd)/build/libs}"
 mkdir -p "$SRC" "$OUT" "$ROOT/build"
 
 say() { printf '\n==> %s\n' "$*"; }
