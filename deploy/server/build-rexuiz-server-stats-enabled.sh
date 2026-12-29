@@ -14,7 +14,7 @@
 set -u
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-DEST="${1:-$(cd "$(dirname "$0")/../../stats" 2>/dev/null && pwd || echo /jeux/Rexuiz/stats)}"
+DEST="${1:-${STATS_DIR:-$(cd "$(dirname "$0")/../../stats" 2>/dev/null && pwd || echo /run/media/system/jeux/Rexuiz/stats)}}"
 BUILD="$ROOT/build"
 SRC="$BUILD/src"
 DEPS="$BUILD/deps"
