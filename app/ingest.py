@@ -41,17 +41,6 @@ KEY_PLAIN = {
 KEY_HASHES = {hash_key(k): label for k, label in KEY_PLAIN.items()}
 
 
-def check_key(provided):
-    """Legacy: direct key comparison (still supported for X-Api-Key)."""
-    if not provided:
-        return None
-    digest = hash_key(provided)
-    for stored, label in KEY_HASHES.items():
-        if hmac.compare_digest(digest, stored):
-            return label
-    return None
-
-
 def verify_signature(raw_body, signature_hex):
     """HMAC-SHA256(raw_body, key) == signature_hex, for some registered key.
 
@@ -262,20 +251,13 @@ def ping():
 @app.post("/api/matches")
 def post_match():
     raw_body = request.get_data()
-    # Primary auth: X-Signature = hex(HMAC-SHA256(raw_body, key)). The key
-    # itself is never sent. Legacy fallback: "key" JSON field / X-Api-Key.
+    # Only auth: X-Signature = hex(HMAC-SHA256(raw_body, key)). The key
+    # itself is never accepted on the wire (no "key" field, no X-Api-Key).
     sig = request.headers.get("X-Signature")
     auth = verify_signature(raw_body, sig) if sig else None
     if auth is None:
-        report_probe = request.get_json(silent=True) or {}
-        legacy = report_probe.get("key") or request.headers.get("X-Api-Key")
-        label = check_key(legacy)
-        if label is None:
-            return fail("unknown api key", 401)
-        key_id = hash_key(legacy)
-        key_label = label
-    else:
-        key_id, key_label = auth
+        return fail("unknown api key", 401)
+    key_id, key_label = auth
     report = request.get_json(silent=True) or {}
     if report.get("schema_version") != 1:
         return fail("unsupported schema_version")
