@@ -12,7 +12,7 @@ ingest API at match end; a read-only website renders the resulting SQLite DB.
 |---|---|
 | `../1vs1/` (fork: `github.com/MarkovType/1vs1`) | game mod with the `dmstats` module (`qcsrc/server/dmstats.qc`) |
 | `../DarkPlacesRM/`, `../rexuiz/` | engine + packaging to build `rexuiz-dedicated` |
-| `app/ingest.py` | **only DB writer**: `POST /api/matches` (port 5000), HMAC-signed auth (`X-Signature` header — the key is never sent), dedup, Elo ratings |
+| `app/ingest.py` | **only DB writer**: `POST /api/matches` (port 5000), d0_blind_id detached-signature auth (`X-D0-Blind-ID-Detached-Signature` from the game server, verified against the registered public-key fingerprint — no secret is ever sent), dedup, Elo ratings |
 | `app/ratings.py`, `app/alias_merger.py` | rating recomputation, alias merging |
 | `website/app.py` | read-only Flask UI (port 5001) |
 | `watcher/watcher.py` | **run on each game-server host** — replays its JSONL/log fallback to the ingest, signing each report with `DM_STATS_KEY` |
@@ -76,7 +76,7 @@ It is used whenever the **engine's direct HTTP push is unavailable or fails**
 (`sv_dm_stats_http 1` but the dedicated build's libcurl `uri_post` errors —
 the case we hit locally). The game server always writes each report to
 `dm_stats_pending.jsonl` (or the log markers) as a fallback; the watcher
-tails that file, signs each line (`X-Signature: HMAC-SHA256(body, key)`), and
+tails that file, signs each line, and
 POSTs it to the ingest, deleting forwarded lines. So the data path is:
 **game server → local JSONL → watcher (same host) → ingest (stats host)**.
 If the direct push works, the watcher is just a harmless safety net.
@@ -85,10 +85,8 @@ Ingest smoke test (signed):
 
 ```bash
 BODY='{"schema_version":1,"match_id":"test-1","gametype":"dm","map":"aggressor","players":[{"nickname":"^1Alice^7","score":5,"frags":5,"deaths":2,"playtime":60,"winner":true,"weapons":{"shotgun":{"shots":10,"hits":5,"kills":3,"deaths":1,"damage":300}}}]}'
-SIG=$(python3 -c "import hmac,hashlib,sys;print(hmac.new(b'devkey1',sys.argv[1].encode(),hashlib.sha256).hexdigest())" "$BODY")
-curl -s -X POST http://127.0.0.1:5000/api/matches -H "Content-Type: application/json" -H "X-Signature: $SIG" -d "$BODY"
-# repeat the same POST -> {"status":"ok","duplicate":true}
-# a POST with the key in the body (no signature) -> 401
+# signed by the game server itself via crypto_uri_postbuf(#513, keyid);
+# to smoke-test by hand you need a d0_blind_id signature — see below
 ```
 
 Then check `http://127.0.0.1:5001/matches`.
@@ -96,11 +94,15 @@ Then check `http://127.0.0.1:5001/matches`.
 ## Keys & multi-server (operator/admin)
 
 - Generate per-server keys: `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`.
-- Register on the stats host via `DM_STATS_KEYS="key=Label,..."`; keys are held
-  in memory only to verify `X-Signature` HMACs with `hmac.compare_digest` —
-  only SHA-256(key) is stored and used as `servers.key_id`. Matches dedup on
-  `(server_key_id, match_id)` — many servers, one endpoint.
-- The key is **never sent** by game servers: reports are HMAC-signed, not keyed.
+- Game servers hold a d0_blind_id private key (`key_0.d0si`, generated with
+  the engine's `crypto_keygen 0 <ca-url>`); the stats host registers the
+  **public-key fingerprint** (e.g. `1hHO8Npg…=DM Server One`) via
+  `DM_STATS_KEYS`/`DM_STATS_FPS`. Reports arrive with
+  `X-D0-Blind-ID-Detached-Signature` and are verified against that
+  fingerprint — no secret ever crosses the wire. Library:
+  https://github.com/divVerent/d0_blind_id (BSD-3-Clause), vendored in
+  `rexuiz/d0_blind_id/` and built by the rexuiz Makefile.
+- Matches dedup on `(server_fp, match_id)` — many servers, one endpoint.
 - `devkey1` is a **dev-only** default; never use it on a public instance.
 - Revoke = remove from `DM_STATS_KEYS` + restart ingest (instant 401).
 

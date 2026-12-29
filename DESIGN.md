@@ -21,7 +21,7 @@ flowchart LR
     JSON["Match report builder<br/>(JSON)"]
     ACC --> HOOK --> JSON
   end
-  JSON -- "HTTP POST /api/matches<br/>(API key, uri_get)" --> ING["Ingest API<br/>(Flask)"]
+  JSON -- "HTTP POST /api/matches<br/>(d0_blind_id detached signature)" --> ING["Ingest API<br/>(Flask)"]
   ING -- "validate + dedupe" --> DB[("SQLite<br/>dm.db")]
   DB --> WEB["Flask website<br/>(read-only queries)"]
   WEB --> U["Leaderboards, match pages,<br/>player pages, per-map/weapon stats"]
@@ -111,7 +111,7 @@ Notes:
 DarkPlaces and its forks expose an HTTP client to QuakeC. At match end:
 
 1. Build the JSON string.
-2. POST it to the configured ingest URL with the server's API key in a header.
+2. POST it to the configured ingest URL via `crypto_uri_postbuf` (#513, keyid = `sv_dm_stats_keyid`); the engine signs the body and sends `X-D0-Blind-ID-Detached-Signature`.
 3. Log the response code; on failure, append the report to the local JSON-lines fallback file for the watcher to replay.
 
 Proposed cvars (added to `1vs1.cfg`):
@@ -119,7 +119,7 @@ Proposed cvars (added to `1vs1.cfg`):
 ```
 sv_dm_stats 1
 sv_dm_stats_url "https://dmstats.rexuiz.com/api/matches"
-sv_dm_stats_key "secret-per-server"
+sv_dm_stats_keyid 0   # d0_blind_id key slot (key_0.d0si)
 sv_dm_stats_fallback_file "dm_stats_pending.jsonl"
 sv_dm_stats_fallback_maxkb 4096
 ```
@@ -137,8 +137,8 @@ void DMStats_MatchEnd()
                                            // disconnected players kept in a
                                            // shadow list (see 3.6)
     string url = cvar("sv_dm_stats_url");
-    // POST with API key header; store fallback on non-2xx
-    DMStats_SendOrSave(json, url, cvar("sv_dm_stats_key"));
+    // POST signed with keyid; store fallback on non-2xx
+    DMStats_SendOrSave(json, url, cvar("sv_dm_stats_keyid"));
 }
 ```
 
