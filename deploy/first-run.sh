@@ -1,0 +1,44 @@
+#!/bin/sh
+# first-run.sh — one-time onboarding of a freshly built stats server:
+#  1. runs the server briefly with crypto_keygen in autoexec.cfg against the CA service
+#  2. prints the server fingerprint and copies key_0.d0si into the basedir
+#  3. removes autoexec.cfg
+# Usage: ./first-run.sh [server-dir] [ca-url]
+#   defaults: stats dir, CA at $STATS_VPS (default http://179.237.110.37:18080)
+set -u
+DEST="${1:-$(cd "$(dirname "$0")/../../stats" 2>/dev/null && pwd || echo /jeux/Rexuiz/stats)}"
+CAURL="${2:-${STATS_VPS:-http://179.237.110.37:18080}/?ca=0&key=}"
+[ -x "$DEST/rexuiz-dedicated" ] || { echo "no rexuiz-dedicated in $DEST — run build-rexuiz-server-stats-enabled.sh first" >&2; exit 1; }
+[ -f "$DEST/key_0.d0pk" ] || { echo "missing $DEST/key_0.d0pk (CA public key) — copy dm-stats-ca/key_0.d0pk there" >&2; exit 1; }
+
+cd "$DEST"
+export LD_LIBRARY_PATH="$PWD${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+printf 'crypto_keygen 0 %s\n' "$CAURL" > data/autoexec.cfg
+echo "running keygen against $CAURL (60s timeout)..."
+timeout 60 ./rexuiz-dedicated -basedir "$PWD" -dedicated -port 0 > first-run.log 2>&1 || true
+rm -f data/autoexec.cfg
+
+FP=$(grep -oE "public key fingerprint: [A-Za-z0-9+/=]+" first-run.log | tail -1 | awk '{print $4}')
+grep -E "Received signature|Saved to key|Error response" first-run.log | tail -3
+if [ -z "$FP" ]; then
+    echo "ERROR: no fingerprint found in first-run.log" >&2; exit 1
+fi
+# keygen saves to the engine userdir; copy into the basedir
+KEYSRC=""
+for c in "$HOME/.rexuiz/key_0.d0si" "$PWD/key_0.d0si"; do
+    [ -f "$c" ] && KEYSRC="$c" && break
+    [ -f "$c" ] && [ -s "$c" ] && KEYSRC="$c" && break
+done
+# also scan homedir variants
+if [ -z "$KEYSRC" ]; then
+    KEYSRC=$(find "$HOME/.rexuiz" "$HOME/.config/rexuiz" /jeux/Rexuiz/home-data -name key_0.d0si -size +0c 2>/dev/null | head -1)
+fi
+if [ -n "$KEYSRC" ]; then
+    cp "$KEYSRC" "$DEST/key_0.d0si"
+    echo "copied $KEYSRC -> $DEST/key_0.d0si"
+else
+    echo "ERROR: key_0.d0si not found — check first-run.log and your homedir" >&2; exit 1
+fi
+echo
+echo "SERVER FINGERPRINT: $FP"
+echo "Register on the stats host:  DM_STATS_FPS=\"$FP=<Label>\" in .env, then restart dm_ingest."
