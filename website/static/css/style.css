@@ -510,8 +510,6 @@ th {
 
     text-align: left;
 
-    vertical-align: middle;
-
     font-size: 9px;
 
     letter-spacing: 1px;
@@ -532,8 +530,6 @@ td {
 
     border-bottom:
     1px solid #1d1d1d;
-
-    vertical-align: middle;
 
     white-space: nowrap;
 }
@@ -997,6 +993,15 @@ tr:hover td {
 }
 
 
+/* ============================================================
+ *   DM-stats-only additions (not present in the CTS site)
+ *   ============================================================ */
+
+/* keep th/td vertically centered */
+th, td {
+    vertical-align: middle;
+}
+
 /* fixed-width first column so weapon names of different lengths
    cannot shift the remaining columns */
 .c-weapon {
@@ -1008,7 +1013,7 @@ tr:hover td {
     text-overflow: ellipsis;
 }
 
-
+/* alias chips on player pages */
 .alias-list {
     display: flex;
     flex-wrap: wrap;
@@ -1026,4 +1031,15 @@ tr:hover td {
     border-radius: 3px;
 
     background: var(--panel2);
+}
+
+
+/* match scoreboard sub-table (per-weapon rows) */
+table.sub {
+    margin: 6px 0 10px 24px;
+}
+
+
+tr.weapon-row td {
+    background: #0d0d0d;
 }

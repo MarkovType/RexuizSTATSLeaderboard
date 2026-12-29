@@ -12,7 +12,8 @@
 
 <section class="panel">
     <div class="panel-title"><span>TOP SCORES</span></div>
-    <table class="table">
+    <div class="table-wrap">
+    <table>
         <thead>
             <tr><th>#</th><th>PLAYER</th><th>SCORE</th><th>FRAGS</th><th>DEATHS</th><th>DATE</th><th></th></tr>
         </thead>
@@ -32,11 +33,13 @@
             {% endfor %}
         </tbody>
     </table>
+    </div>
 </section>
 
 <section class="panel">
     <div class="panel-title"><span>RECENT MATCHES ON THIS MAP</span></div>
-    <table class="table">
+    <div class="table-wrap">
+    <table>
         <thead>
             <tr><th>RECEIVED</th><th>MODE</th><th>SERVER</th><th>PLAYERS</th><th></th></tr>
         </thead>
@@ -54,6 +57,7 @@
             {% endfor %}
         </tbody>
     </table>
+    </div>
 </section>
 
 {% endblock %}

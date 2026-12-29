@@ -22,7 +22,8 @@
 
 <section class="panel">
     <div class="panel-title"><span>PER-GAMETYPE RATINGS</span></div>
-    <table class="table">
+    <div class="table-wrap">
+    <table>
         <thead>
             <tr><th>MODE</th><th>RATING</th><th>MATCHES</th></tr>
         </thead>
@@ -38,11 +39,13 @@
             {% endfor %}
         </tbody>
     </table>
+    </div>
 </section>
 
 <section class="panel">
     <div class="panel-title"><span>CAREER STATS</span></div>
-    <table class="table">
+    <div class="table-wrap">
+    <table>
         <thead>
             <tr><th>MATCHES</th><th>WINS</th><th>FRAGS</th><th>DEATHS</th><th>K/D</th><th>SHOTS</th><th>HITS</th><th>ACCURACY</th><th>DAMAGE</th></tr>
         </thead>
@@ -60,11 +63,13 @@
             </tr>
         </tbody>
     </table>
+    </div>
 </section>
 
 <section class="panel">
     <div class="panel-title"><span>PER-WEAPON CAREER</span></div>
-    <table class="table">
+    <div class="table-wrap">
+    <table>
         <thead>
             <tr><th class="c-weapon">WEAPON</th><th>SHOTS</th><th>HITS</th><th>ACCURACY</th><th>KILLS</th><th>DEATHS</th><th>DAMAGE</th></tr>
         </thead>
@@ -84,6 +89,7 @@
             {% endfor %}
         </tbody>
     </table>
+    </div>
 </section>
 
 <section class="panel">
@@ -130,7 +136,8 @@
 
 <section class="panel">
     <div class="panel-title"><span>MATCH HISTORY</span></div>
-    <table class="table">
+    <div class="table-wrap">
+    <table>
         <thead>
             <tr><th>DATE</th><th>MODE</th><th>MAP</th><th>SCORE</th><th>FRAGS</th><th>DEATHS</th><th></th></tr>
         </thead>
@@ -150,6 +157,7 @@
             {% endfor %}
         </tbody>
     </table>
+    </div>
 </section>
 
 {% endblock %}
