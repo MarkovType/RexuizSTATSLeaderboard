@@ -126,6 +126,6 @@ Watch the server log for `dmstats:` lines at each match end, then check
 - Revoke = remove the fingerprint from `DM_STATS_FPS` + restart ingest.
 - Matches dedup on `(server_fp, match_id)` — many servers, one endpoint.
 - Watcher fallback keys: `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`
-  per server, set as `DM_STATS_KEY` on the game host; `devkey1` is dev-only.
+  per server, set as `DM_STATS_KEY` on the game host.
 
 See **DESIGN.md** for the architecture in depth.
