@@ -256,6 +256,9 @@ def post_match():
     for f in ("match_id", "gametype", "map", "players"):
         if not report.get(f):
             return fail(f"missing field: {f}")
+    # ignore matches with no human players (bots only)
+    if not any(not p.get("bot") for p in report["players"]):
+        return jsonify({"status": "ok", "ignored": "bots-only"})
 
     content_hash = hashlib.sha256(
         json.dumps(report, sort_keys=True).encode()
