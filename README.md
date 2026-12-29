@@ -37,7 +37,7 @@ Pages: `/` home (champions, recent matches), `/matches`, `/match/<id>`,
 cd ../rexuiz/gmqcc && make
 # game mod
 cd ../1vs1 && make QCC=../rexuiz/gmqcc/gmqcc        # -> 1vs1.dat, cl_1vs1-*.pk3, 1vs1.cfg, menu.dat
-# engine — crypto is OPTIONAL, but RECOMMENDED if you wanna use it with RexuizSTATSLeaderboard (if you want to use RSL without crypto, see The Watcher):
+# engine — crypto is OPTIONAL, but REQUIRED if you wanna use it with RexuizSTATSLeaderboard
 cd ../rexuiz/DarkPlacesRM && make sv-rexuiz           # plain build, no crypto
 # with d0_blind_id (needed for native signed push):
 cd ../rexuiz && make BUILD_D0_BLIND_ID=yes            # builds libs/<target>/lib/libd0_blind_id.so.0 (needs gmp)
@@ -152,11 +152,32 @@ working regardless.
 
 ## Keys & multi-server (operator/admin)
 
-- CA: generate once, keep `ca_0.d0si` secret, distribute `key_0.d0pk`.
+- CA: generate once, keep `ca.d0sk`/`ca_0.d0si` secret, distribute `key_0.d0pk`.
 - Per game server: `crypto_keygen` against the CA → `key_0.d0si`; register
   its ID fingerprint in `DM_STATS_FPS="<fp>=Label,..."` on the stats host.
 - Revoke = remove the fingerprint from `DM_STATS_FPS` + restart ingest.
 - Matches dedup on `(server_fp, match_id)` — many servers, one endpoint.
-  per server, set as `DM_STATS_KEY` on the game host.
+
+### Multiple Rexuiz servers on one physical host (different ports)
+
+Give each instance its **own basedir** so each gets its own key pair:
+
+```bash
+# host with two servers on :26010 and :26011
+mkdir -p /srv/rexuiz/a/data /srv/rexuiz/b/data   # both get key_0.d0pk copied in
+# in each server.cfg: port 26010 / 26011, same sv_dm_stats_url, sv_dm_stats_keyid 0
+# onboard each once (CA service on the stats host only needs to be up for this):
+#   in each server console: crypto_keygen 0 http://<stats-vps>:18080/?ca=0&key=
+# -> each writes its own key_0.d0si and prints its own fingerprint
+# on the stats host: DM_STATS_FPS="<fpA>=Server A,<fpB>=Server B"
+sudo systemctl restart dm_ingest
+# start both:
+rexuiz-dedicated -basedir /srv/rexuiz/a -dedicated +map ... &
+rexuiz-dedicated -basedir /srv/rexuiz/b -dedicated +map ... &
+```
+
+All instances POST to the same ingest URL; they are told apart by the
+signature fingerprint, never by port. (Alternative: one shared basedir with
+distinct key slots `sv_dm_stats_keyid 1,2,...` and `key_1.d0si`, `key_2.d0si`.)
 
 See **DESIGN.md** for the architecture in depth.
