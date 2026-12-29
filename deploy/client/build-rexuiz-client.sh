@@ -63,7 +63,7 @@ make -C "$SRC/DarkPlacesRM" -j"$(nproc)" sdl-rexuiz \
     DP_LINK_CRYPTO=shared DP_LINK_CRYPTO_RIJNDAEL=shared \
     LIB_CRYPTO="-L$SERVER_LIBS/lib -ld0_blind_id" \
     LIB_CRYPTO_RIJNDAEL="-L$SERVER_LIBS/lib -ld0_rijndael" \
-    LIB_OGGVORBIS="-L$SERVER_LIBS/lib -lvorbis -lvorbisfile -lvorbisenc -logg -lm" \
+    LIB_OGGVORBIS="-L$SERVER_LIBS/lib -lvorbisfile -lvorbis -lvorbisenc -logg -lm" \
     CFLAGS_OGGVORBIS="-I$SERVER_LIBS/include -DLINK_TO_LIBVORBIS" \
     DP_VIDEO_CAPTURE=disabled DP_VOIP=disabled \
     LIBS_EXTRA="-L$SERVER_LIBS/lib -lSDL2 -lm -ldl -lpthread" \
