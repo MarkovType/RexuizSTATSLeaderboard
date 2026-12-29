@@ -14,8 +14,8 @@ done
 cd "$DEST"
 export LD_LIBRARY_PATH="$PWD${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 if [ "$BG" = 1 ]; then
-    nohup ./rexuiz-dedicated -basedir "$PWD" -dedicated >> server-console.log 2>&1 &
+    nohup ./rexuiz-dedicated -basedir "$PWD" -dedicated +map "${MAP:-q1dm4_rex_v2}" >> server-console.log 2>&1 &
     echo "started in background, pid $!, log: $DEST/server-console.log"
 else
-    exec ./rexuiz-dedicated -basedir "$PWD" -dedicated
+    exec ./rexuiz-dedicated -basedir "$PWD" -dedicated +map "${MAP:-q1dm4_rex_v2}"
 fi
