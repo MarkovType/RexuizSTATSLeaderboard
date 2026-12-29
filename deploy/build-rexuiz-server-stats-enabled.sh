@@ -30,9 +30,15 @@ if command -v wget >/dev/null 2>&1; then DL="wget -q -O"; else DL="curl -sL -o";
 say "checking toolchain"
 for t in cc make tar git $DL; do :; done
 command -v cc >/dev/null 2>&1 && CC=cc || { command -v gcc >/dev/null 2>&1 && CC=gcc || { command -v clang >/dev/null 2>&1 && CC=clang || { echo "need a C compiler (cc/gcc/clang)" >&2; exit 1; }; }; }
-command -v c++ >/dev/null 2>&1 && CXX=c++ || { command -v g++ >/dev/null 2>&1 && CXX=g++ || { command -v clang++ >/dev/null 2>&1 && CXX=clang++ || CXX="$CC"; }; }
+CXX=""
+for c in g++ clang++ c++; do
+    command -v "$c" >/dev/null 2>&1 || continue
+    echo 'int main(){return 0;}' > "$BUILD/cxxtest.cpp"
+    if "$c" -o "$BUILD/cxxtest" "$BUILD/cxxtest.cpp" 2>/dev/null; then CXX="$c"; break; fi
+done
+[ -n "$CXX" ] || { echo "need a working C++ compiler (g++/clang++/c++) — on Atomic: rpm-ostree install gcc-c++ or use a toolbox container" >&2; exit 1; }
 export CC CXX
-echo 'int main(){return 0;}' > "$BUILD/cxxtest.cpp" && "$CXX" -o "$BUILD/cxxtest" "$BUILD/cxxtest.cpp" || { echo "C++ compiler $CXX does not work (gmqcc needs one)" >&2; exit 1; }
+echo "CXX=$CXX"
 echo 'int main(){return 0;}' > "$BUILD/cctest.c" && "$CC" -o "$BUILD/cctest" "$BUILD/cctest.c" || { echo "C compiler $CC does not work (try installing gcc)" >&2; exit 1; }
 command -v make >/dev/null 2>&1 || { echo "need make" >&2; exit 1; }
 command -v tar >/dev/null 2>&1 || { echo "need tar" >&2; exit 1; }
