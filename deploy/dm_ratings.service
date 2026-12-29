@@ -1,6 +1,6 @@
 [Unit]
 Description=Recompute Rexuiz DM stats ratings (one-shot)
-After=rexuiz-stats-ingest.service
+After=dm_ingest.service
 
 [Service]
 Type=oneshot

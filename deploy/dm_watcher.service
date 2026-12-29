@@ -1,6 +1,6 @@
 [Unit]
 Description=Rexuiz DM stats fallback watcher (replays dm_stats_pending.jsonl / log markers)
-After=network.target rexuiz-stats-ingest.service
+After=network.target dm_ingest.service
 
 [Service]
 Type=simple

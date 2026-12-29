@@ -1,6 +1,6 @@
 [Unit]
 Description=Rexuiz DM stats website (read-only UI, port 5001)
-After=network.target rexuiz-stats-ingest.service
+After=network.target dm_ingest.service
 
 [Service]
 Type=simple

@@ -33,7 +33,10 @@ def hash_key(key):
 KEY_PLAIN = {
     k: label
     for k, label in (
-        pair.split("=", 1)
+        # A fingerprint value may itself end with '=' (base64 padding), e.g.
+        # "AbC==Label". Split on the LAST '=' so the whole fingerprint stays
+        # in the key part; labels never contain '='.
+        pair.rsplit("=", 1)
         for pair in os.environ.get("DM_STATS_KEYS", "devkey1=local test server").split(",")
         if "=" in pair
     )

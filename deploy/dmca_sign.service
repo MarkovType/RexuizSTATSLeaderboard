@@ -1,0 +1,15 @@
+[Unit]
+Description=DM stats CA signing service (reference crypto-keygen-standalone via cashim)
+After=network.target
+
+[Service]
+Type=simple
+User=dmca
+Group=dmca
+WorkingDirectory=/opt/dm-ca
+ExecStart=/opt/dm-ca/cashim /opt/dm-ca/ca.d0sk 18080 /opt/dm-ca/tmp
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

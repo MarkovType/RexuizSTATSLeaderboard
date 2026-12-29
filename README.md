@@ -94,13 +94,13 @@ host only needs the CA *public* key.
 3. **On the game server**, generate its own signed ID. The CA signing
    service only needs to be up for this step. Run in the server console
    (or as a one-shot line in `server.cfg`, removed afterwards):
-   `crypto_keygen 0 http://<stats-vps-ip>:18080/?ca=0&key=`
+   `crypto_keygen 0 http://<stats.example.com>:18080/?ca=0&key=`
    → engine prints `Received signature …` and writes `key_0.d0si`
    (private, stays on the server; it lands in the userdir or basedir).
    The server's **public ID fingerprint** is shown by `crypto_keys`
-   (e.g. `kHsm7lOUylDg/DBq/kK9y7DuOcu7B8QB71IAn42PZiQ=`).
+   (e.g. `kHsm7lOUylDg/DBq/kK9y7DuOcu7B8QB71IAn42PZiQ=`) -> check `$HOME/.rexuiz/key_0-public-fp.txt`.
 4. **Game server admin sends that fingerprint to the stats host owner**
-   (Discord/whatever). On the stats host, register it:
+   On the stats host, register it:
    `DM_STATS_FPS="<server-id-fingerprint>=Server Name"` in `.env`,
    `sudo systemctl restart dm_ingest`. From then on the ingest verifies
    the `X-D0-Blind-ID-Detached-Signature` header on every report against
