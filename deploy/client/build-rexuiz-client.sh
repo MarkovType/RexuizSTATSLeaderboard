@@ -85,7 +85,7 @@ cat > "$OUT/run-client.sh" <<'EOS'
 # rexuiz-linux-sdl-* wrapper. Do NOT remove SDL_DYNAMIC_API.
 cd "$(dirname "$0")"
 GAME="${GAME_DIR:-/run/media/system/jeux/Rexuiz}"
-export SDL_DYNAMIC_API=libSDL2.so
+export SDL_DYNAMIC_API="${SDL_DYNAMIC_API:-/usr/lib64/libSDL2-2.0.so.0}"
 export LD_LIBRARY_PATH="/usr/lib64:$PWD${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 exec ./rexuiz-sdl -basedir "$GAME" -basedir "$PWD" "$@"
 EOS
