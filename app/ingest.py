@@ -25,26 +25,48 @@ def hash_key(key):
     return hashlib.sha256(key.encode()).hexdigest()
 
 
-# API keys: only SHA-256 hashes are stored. Set DM_STATS_KEYS env var as
-# "key1=Server One,key2=Server Two" (plaintext keys, hashed at startup).
+# API keys: plaintext keys are accepted via DM_STATS_KEYS env var at startup
+# and kept in memory ONLY to verify HMAC signatures — the key itself is never
+# sent by clients (no "key" field, no X-Api-Key). We store SHA-256(key) for
+# the servers table and keep the plaintext in KEY_PLAIN for HMAC verify.
 # Generate keys with: python3 -c "import secrets; print(secrets.token_urlsafe(32))"
-KEY_HASHES = {
-    hash_key(k): label
+KEY_PLAIN = {
+    k: label
     for k, label in (
         pair.split("=", 1)
         for pair in os.environ.get("DM_STATS_KEYS", "devkey1=local test server").split(",")
         if "=" in pair
     )
 }
+KEY_HASHES = {hash_key(k): label for k, label in KEY_PLAIN.items()}
 
 
 def check_key(provided):
+    """Legacy: direct key comparison (still supported for X-Api-Key)."""
     if not provided:
         return None
     digest = hash_key(provided)
     for stored, label in KEY_HASHES.items():
         if hmac.compare_digest(digest, stored):
             return label
+    return None
+
+
+def verify_signature(raw_body, signature_hex):
+    """HMAC-SHA256(raw_body, key) == signature_hex, for some registered key.
+
+    Returns (key_id, label) or None. The key never travels on the wire.
+    """
+    if not signature_hex:
+        return None
+    try:
+        sig = bytes.fromhex(signature_hex)
+    except ValueError:
+        return None
+    for key, label in KEY_PLAIN.items():
+        expected = hmac.new(key.encode(), raw_body, hashlib.sha256).digest()
+        if hmac.compare_digest(expected, sig):
+            return hash_key(key), label
     return None
 
 app = Flask(__name__)
@@ -239,12 +261,22 @@ def ping():
 
 @app.post("/api/matches")
 def post_match():
+    raw_body = request.get_data()
+    # Primary auth: X-Signature = hex(HMAC-SHA256(raw_body, key)). The key
+    # itself is never sent. Legacy fallback: "key" JSON field / X-Api-Key.
+    sig = request.headers.get("X-Signature")
+    auth = verify_signature(raw_body, sig) if sig else None
+    if auth is None:
+        report_probe = request.get_json(silent=True) or {}
+        legacy = report_probe.get("key") or request.headers.get("X-Api-Key")
+        label = check_key(legacy)
+        if label is None:
+            return fail("unknown api key", 401)
+        key_id = hash_key(legacy)
+        key_label = label
+    else:
+        key_id, key_label = auth
     report = request.get_json(silent=True) or {}
-    key = report.get("key") or request.headers.get("X-Api-Key")
-    key_label = check_key(key)
-    if key_label is None:
-        return fail("unknown api key", 401)
-    key_id = hash_key(key)  # servers table keyed by hash, never plaintext
     if report.get("schema_version") != 1:
         return fail("unsupported schema_version")
     for f in ("match_id", "gametype", "map", "players"):
