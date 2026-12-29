@@ -64,7 +64,9 @@ if [ -d "$SERVER_LIBS/lib" ]; then
         DP_LINK_ZLIB=static DP_LINK_JPEG=static DP_LINK_PNG=static \
         DP_LINK_OGGVORBIS=static DP_LINK_OPUS=static DP_LIBMICROHTTPD=static \
         DP_LINK_CURL=static DP_LINK_FREETYPE=static DP_LINK_CRYPTO=shared \
-        CFLAGS="-I$SERVER_LIBS/include" \
+        DP_VIDEO_CAPTURE=disabled DP_VOIP=disabled \
+        SDL_CONFIG="$SERVER_LIBS/bin/sdl2-config" \
+        CFLAGS="-I$SERVER_LIBS/include -I$SERVER_LIBS/include/SDL2" \
         LIBS_EXTRA="-L$SERVER_LIBS/lib -lz -ljpeg -lpng -logg -lvorbis -lvorbisfile -lopus -lfreetype -lcurl -lmicrohttpd -ld0_blind_id -ld0_rijndael" \
         >/dev/null || { echo "CLIENT BUILD FAILED (vendored libs)" >&2; exit 1; }
 else
