@@ -5,8 +5,8 @@ After=network.target rexuiz-stats-ingest.service
 [Service]
 Type=simple
 User=%i
-WorkingDirectory=/home/%i/Documents/Informatique/Programmation/Rexuiz/RexuizSTATSLeaderboard/RexuizSTATSLeaderboard
-ExecStart=/home/%i/Documents/Informatique/Programmation/Rexuiz/RexuizSTATSLeaderboard/RexuizSTATSLeaderboard/.venv/bin/python website/app.py
+WorkingDirectory=/home/%i/RexuizSTATSLeaderboard
+ExecStart=/home/%i/RexuizSTATSLeaderboard/.venv/bin/python website/app.py
 Restart=on-failure
 RestartSec=5
 

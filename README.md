@@ -117,7 +117,7 @@ Without a crypto build, skip steps 2–4 and use the **watcher** instead
 ```bash
 export DM_STATS_KEY="<shared secret>"
 export DM_STATS_URL="https://stats.example.com/api/matches"
-export DM_STATS_FALLBACK="$HOME/games/rexuiz/data/dm_stats_pending.jsonl"
+export DM_STATS_FALLBACK="$HOME/.rexuiz/data/dm_stats_pending.jsonl"
 .venv/bin/python watcher/watcher.py &
 # or via systemd: deploy/rexuiz-stats-watcher.{service,timer}
 ```

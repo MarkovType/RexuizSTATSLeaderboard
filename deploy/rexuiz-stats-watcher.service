@@ -5,9 +5,9 @@ After=network.target rexuiz-stats-ingest.service
 [Service]
 Type=simple
 User=%i
-WorkingDirectory=/home/%i/Documents/Informatique/Programmation/Rexuiz/RexuizSTATSLeaderboard/RexuizSTATSLeaderboard
-EnvironmentFile=-/home/%i/Documents/Informatique/Programmation/Rexuiz/RexuizSTATSLeaderboard/RexuizSTATSLeaderboard/.env
-ExecStart=/home/%i/Documents/Informatique/Programmation/Rexuiz/RexuizSTATSLeaderboard/RexuizSTATSLeaderboard/.venv/bin/python watcher/watcher.py
+WorkingDirectory=/home/%i/RexuizSTATSLeaderboard
+EnvironmentFile=-/home/%i/RexuizSTATSLeaderboard/.env
+ExecStart=/home/%i/RexuizSTATSLeaderboard/.venv/bin/python watcher/watcher.py
 Restart=always
 RestartSec=10
 
