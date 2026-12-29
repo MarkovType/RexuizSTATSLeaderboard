@@ -34,7 +34,6 @@ def verify(body: bytes, sig_b64: str, query: bytes = b"", expected_fp: str = "")
         return False
     data = body + b"\x00" + query  # engine signs postdata + NUL + query string
     import sys
-    print("DBG d0verify: bodylen=", len(body), "querylen=", len(query), file=sys.stderr)
     with tempfile.TemporaryDirectory() as td:
         bp, sp, op = (os.path.join(td, x) for x in ("body.bin", "sig.raw", "id.d0pi"))
         Path(bp).write_bytes(data)
@@ -43,7 +42,6 @@ def verify(body: bytes, sig_b64: str, query: bytes = b"", expected_fp: str = "")
             [KEYGEN, "-p", CA_D0PK, "-d", bp, "-s", sp, "-O", op],
             capture_output=True, timeout=30,
         )
-        print("DBG keygen rc=", r.returncode, "stdout=", r.stdout.decode('ascii','ignore')[:120], "stderr=", r.stderr.decode('ascii','ignore')[:120], file=sys.stderr)
         if r.returncode != 0 or not os.path.exists(op):
             return False
         # -O writes the signer's public ID as a d0pk pack; fingerprint it with -p

@@ -6,7 +6,6 @@ Units for running the stats stack as services:
 |---|---|---|
 | `dm_ingest.service` | long-running | ingest API on :5000 (the only DB writer) |
 | `dm_website.service` | long-running | read-only website on :5001 |
-| `dm_watcher.service` + `.timer` | timer (every 1 min) | replay fallback JSONL/log reports into the ingest |
 | `dm_ratings.service` + `.timer` | timer (nightly 04:00) | recompute ratings from match history |
 
 ## Install
@@ -21,7 +20,7 @@ sudo systemctl daemon-reload
 
 # 3. enable + start
 sudo systemctl enable --now dm_ingest dm_website
-sudo systemctl enable --now dm_watcher.timer dm_ratings.timer
+sudo systemctl enable --now dm_ratings.timer
 
 # 4. verify
 systemctl status dm_ingest dm_website
@@ -34,6 +33,6 @@ Notes:
 - Units use `User=%i` and absolute paths under the user's home; adjust the
   `WorkingDirectory`/`ExecStart` paths if the repo lives elsewhere.
 - `EnvironmentFile=-.../.env` (the `-` means optional) loads `DM_STATS_KEYS`,
-  `DM_STATS_SALT`, and the watcher's `DM_STATS_*` vars.
+  `DM_STATS_SALT`, `DM_STATS_FPS`, `D0_KEYGEN`, `D0_CA_D0PK`.
 - For production, put the ingest behind a reverse proxy with TLS (nginx) so
   keys are not sent over plain HTTP.

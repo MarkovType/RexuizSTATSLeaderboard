@@ -246,7 +246,6 @@ def post_match():
     # the wire; the signer's ID fingerprint must be registered in DM_STATS_FPS.
     sig = request.headers.get("X-D0-Blind-ID-Detached-Signature")
     import sys
-    print("SIGHEADER:", repr(sig)[:80], "registered:", list(FPS.keys()), file=sys.stderr)
     fp = verify_detached(raw_body, sig)
     if fp is None:
         return fail("unknown or bad signature", 401)

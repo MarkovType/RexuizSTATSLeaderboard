@@ -15,7 +15,6 @@ ingest API at match end; a read-only website renders the resulting SQLite DB.
 | `app/ingest.py` | **only DB writer**: `POST /api/matches` (port 5000), d0_blind_id detached-signature auth (`X-D0-Blind-ID-Detached-Signature`, verified against the registered public-key fingerprint — no secret is ever sent), dedup, Elo ratings |
 | `app/ratings.py`, `app/alias_merger.py` | rating recomputation, alias merging |
 | `website/app.py` | read-only Flask UI (port 5001) |
-| `watcher/watcher.py` | **run on each game-server host** — replays its JSONL/log fallback to the ingest (HMAC-signed with `DM_STATS_KEY`) |
 
 ## Run (stats host)
 
@@ -64,9 +63,7 @@ set sv_dm_stats_send_ip 1
 | `sv_dm_stats` | `0` | master switch; `0` = completely off, zero overhead |
 | `sv_dm_stats_url` | `""` | ingest endpoint, e.g. `http://<vps>:81/api/matches` |
 | `sv_dm_stats_keyid` | `0` | d0_blind_id key slot (uses `key_0.d0pk`/`key_0.d0si`) |
-| `sv_dm_stats_http` | `0` | `1` = also try the engine's signed push (`crypto_uri_postbuf`); `0` = fallback file only |
 | `sv_dm_stats_send_ip` | `0` | `1` = include player IPs (hashed ingest-side, never stored) |
-| `sv_dm_stats_fallback_file` | `dm_stats_pending.jsonl` | JSONL fallback for the watcher |
 
 Match length is set with gametype cvars, not plain `timelimit`:
 `set g_dm_timelimit "10"`, `set g_dm_scorelimit "30"`.
@@ -107,27 +104,7 @@ host only needs the CA *public* key.
    the CA public key + this fingerprint. The server shows up on the
    website under that label.
 
-Without a crypto build, skip steps 2–4 and use the **watcher** instead
-(HMAC with `DM_STATS_KEY`, see below) — `sv_dm_stats_http 0`.
-
-## The watcher: where it runs and when it is needed
-
-`watcher/watcher.py` runs **on the game-server host**, not on the stats host:
-
-```bash
-export DM_STATS_KEY="<shared secret>"
-export DM_STATS_URL="https://stats.example.com/api/matches"
-export DM_STATS_FALLBACK="$HOME/.rexuiz/data/dm_stats_pending.jsonl"
-.venv/bin/python watcher/watcher.py &
-# or via systemd: deploy/rexuiz-stats-watcher.{service,timer}
-```
-
-Used whenever the engine's direct push is unavailable (no crypto build,
-libcurl fails). The game server always writes each report to
-`dm_stats_pending.jsonl` / `DMSTATS_JSON_BEGIN…END` log markers; the watcher
-tails it, signs each line (`X-Signature: HMAC-SHA256(body, key)`), POSTs to
-the ingest, and deletes forwarded lines. Data path:
-**game server → local JSONL → watcher (same host) → ingest (stats host)**.
+Without a crypto build the signed push is unavailable — build the engine with DP_LINK_CRYPTO as shown above.
 
 ## Testing locally
 
@@ -180,7 +157,6 @@ working regardless.
   its ID fingerprint in `DM_STATS_FPS="<fp>=Label,..."` on the stats host.
 - Revoke = remove the fingerprint from `DM_STATS_FPS` + restart ingest.
 - Matches dedup on `(server_fp, match_id)` — many servers, one endpoint.
-- Watcher fallback keys: `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`
   per server, set as `DM_STATS_KEY` on the game host.
 
 See **DESIGN.md** for the architecture in depth.
