@@ -123,8 +123,9 @@ Watch the server log for `dmstats:` lines at each match end, then check
 Game servers get their ID signed by the CA once, via the engine console:
 `crypto_keygen 0 http://179.237.110.37:18080/?ca=0&key=`
 
-The service itself is a tiny C program (`rexuiz/d0_blind_id/caserver/caserver.c`,
-built from the vendored d0_blind_id sources) running as user `dmca` under
+The service itself is a small HTTP shim around the **reference** `crypto-keygen-standalone`
+(from https://github.com/divVerent/d0_blind_id, via the vendored sources)
+running as user `dmca` under
 `dm-ca-sign.service` on the stats VPS:
 
 ```bash
@@ -133,10 +134,10 @@ sudo useradd -m -r -s /usr/sbin/nologin dmca
 sudo apt-get install -y libgmp-dev gcc
 sudo mkdir -p /opt/dm-ca
 # copy rexuiz/d0_blind_id/ + dm-stats-ca/ca_0.d0si there, then:
-sudo -u dmca bash -c 'cd /opt/dm-ca && gcc -O2 -o caserver-bin caserver/caserver.c d0.c d0_blind_id.c d0_bignum-gmp.c d0_iobuf.c d0_rijndael.c sha2.c -I. -lgmp'
+sudo -u dmca bash -c 'cd /opt/dm-ca && gcc -O2 -o cashim cashim.c'   # cashim calls crypto-keygen-standalone -P ca.d0sk -j req -o resp
 # /etc/systemd/system/dm-ca-sign.service:
 #   [Service] User=dmca, WorkingDirectory=/opt/dm-ca,
-#   ExecStart=/opt/dm-ca/caserver-bin /opt/dm-ca/ca_0.d0si 18080
+#   ExecStart=/opt/dm-ca/cashim /opt/dm-ca/ca.d0sk 18080 /opt/dm-ca/tmp
 sudo systemctl enable --now dm-ca-sign.service
 sudo ufw allow 18080/tcp
 ```
