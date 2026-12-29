@@ -11,11 +11,11 @@
 
 <section class="panel">
     <div class="panel-title"><span>ALIASES</span></div>
-    <div class="alias-list">
+    <div class="aliases">
         {% for a in aliases %}
-            <span class="alias">{{ a.name|qcolor }}</span>
+        <span class="alias-chip">{{ a.name|qcolor }}</span>
         {% else %}
-            <span class="empty">No aliases.</span>
+        <span class="empty">No aliases.</span>
         {% endfor %}
     </div>
 </section>

@@ -1043,3 +1043,30 @@ table.sub {
 tr.weapon-row td {
     background: #0d0d0d;
 }
+
+
+/* CTS-style alias chips (matches RexuizCTSLeaderboard .aliases/.alias-chip) */
+.aliases {
+    padding: 20px;
+
+    display: flex;
+
+    flex-wrap: wrap;
+
+    gap: 8px;
+}
+
+
+.alias-chip {
+    padding:
+    7px 10px;
+
+    border:
+    1px solid #333;
+
+    background: #171717;
+
+    color: #aaa;
+
+    font-size: 11px;
+}
