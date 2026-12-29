@@ -251,3 +251,11 @@ compiler, `make`, `tar`, `git` and `wget`/`curl` are required. Set
 fingerprint, copies the signed `key_0.d0si` into the basedir, and removes
 `autoexec.cfg`. Then register the fingerprint in `DM_STATS_FPS` on the stats
 host and start playing: `start-rexuiz-server.sh`.
+
+### Building the matching game client
+
+`deploy/build-rexuiz-client.sh` (run on a machine with a full toolchain:
+Ubuntu/Fedora with gcc-c++, SDL2 dev, etc.) builds `rexuiz-sdl` +
+`cl_1vs1-*.pk3` from the same forks as the server. The client binary MUST be
+from the same build as the server, otherwise the client crashes with
+`CL_ParseTempEntity: bad type 0x85` (protocol mismatch).
