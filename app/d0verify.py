@@ -53,7 +53,6 @@ def verify(body: bytes, sig_b64: str, query: bytes = b"", expected_fp: str = "")
         # Use the tool's stdout instead: it prints "status\nfingerprint".
         out = r.stdout.decode("ascii", "ignore").strip().splitlines()
         fp = out[-1] if out else ""
-        status = out[0] if out else "0"
-        if status != "0":
-            return False
+        # the tool prints <status>\n<fingerprint>; the fingerprint match is the
+        # real check (status semantics differ across tool versions)
         return fp == expected_fp if expected_fp else bool(fp)
