@@ -208,6 +208,8 @@ mkdir -p "$DEST/data"
 cp "$ENGINE" "$DEST/rexuiz-dedicated"
 cp "$LIBDIR/lib/libd0_blind_id.so.0" "$DEST/"
 ln -sf libd0_blind_id.so.0 "$DEST/libd0_blind_id.so"
+cp "$LIBDIR/lib/libd0_rijndael.so.0" "$DEST/"
+ln -sf libd0_rijndael.so.0 "$DEST/libd0_rijndael.so"
 cp "$LIBDIR/crypto-keygen-standalone" "$DEST/" 2>/dev/null || true
 cp "$SRC/1vs1/1vs1.dat" "$SRC/1vs1/1vs1.cfg" "$SRC/1vs1/menu.dat" "$DEST/data/"
 for p in "$SRC/1vs1"/cl_1vs1-*.pk3; do cp "$p" "$DEST/data/"; done
