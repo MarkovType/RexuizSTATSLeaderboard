@@ -87,6 +87,48 @@
 </section>
 
 <section class="panel">
+    <div class="panel-title"><span>K/D EVOLUTION</span></div>
+    {% if kd_history|length > 1 %}
+    <canvas id="kd-chart" height="220"></canvas>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+    <script>
+    (function () {
+        var rows = {{ kd_history|tojson }};
+        var labels = rows.map(function (r) { return r.received_at; });
+        var data = rows.map(function (r) {
+            return r.deaths > 0 ? r.frags / r.deaths : r.frags;
+        });
+        new Chart(document.getElementById("kd-chart"), {
+            type: "line",
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: "K/D per match",
+                    data: data,
+                    borderColor: "#f04a25",
+                    backgroundColor: "rgba(240,74,37,0.15)",
+                    fill: true,
+                    tension: 0.25,
+                    pointRadius: 3
+                }]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    x: { ticks: { color: "#858585", maxTicksLimit: 8 }, grid: { color: "#1d1d1d" } },
+                    y: { ticks: { color: "#858585" }, grid: { color: "#1d1d1d" }, beginAtZero: true }
+                },
+                plugins: { legend: { labels: { color: "#e5e5e5" } } }
+            }
+        });
+    })();
+    </script>
+    {% else %}
+    <div class="empty" style="padding:14px 18px">Not enough matches yet.</div>
+    {% endif %}
+</section>
+
+<section class="panel">
     <div class="panel-title"><span>MATCH HISTORY</span></div>
     <table class="table">
         <thead>

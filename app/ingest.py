@@ -3,6 +3,7 @@
 # ============================================================
 
 import hashlib
+import hmac
 import json
 import os
 import re
@@ -19,13 +20,32 @@ DB = BASE_DIR / "dm.db"
 # production; the raw IP is never stored.
 SALT = os.environ.get("DM_STATS_SALT", "change-me-deployment-secret")
 
-# API keys: key -> server label. Set DM_STATS_KEYS env var as
-# "key1=Server One,key2=Server Two" in production.
-KEYS = dict(
-    pair.split("=", 1)
-    for pair in os.environ.get("DM_STATS_KEYS", "devkey1=local test server").split(",")
-    if "=" in pair
-)
+
+def hash_key(key):
+    return hashlib.sha256(key.encode()).hexdigest()
+
+
+# API keys: only SHA-256 hashes are stored. Set DM_STATS_KEYS env var as
+# "key1=Server One,key2=Server Two" (plaintext keys, hashed at startup).
+# Generate keys with: python3 -c "import secrets; print(secrets.token_urlsafe(32))"
+KEY_HASHES = {
+    hash_key(k): label
+    for k, label in (
+        pair.split("=", 1)
+        for pair in os.environ.get("DM_STATS_KEYS", "devkey1=local test server").split(",")
+        if "=" in pair
+    )
+}
+
+
+def check_key(provided):
+    if not provided:
+        return None
+    digest = hash_key(provided)
+    for stored, label in KEY_HASHES.items():
+        if hmac.compare_digest(digest, stored):
+            return label
+    return None
 
 app = Flask(__name__)
 
@@ -221,8 +241,10 @@ def ping():
 def post_match():
     report = request.get_json(silent=True) or {}
     key = report.get("key") or request.headers.get("X-Api-Key")
-    if key not in KEYS:
+    key_label = check_key(key)
+    if key_label is None:
         return fail("unknown api key", 401)
+    key_id = hash_key(key)  # servers table keyed by hash, never plaintext
     if report.get("schema_version") != 1:
         return fail("unsupported schema_version")
     for f in ("match_id", "gametype", "map", "players"):
@@ -233,7 +255,7 @@ def post_match():
         json.dumps(report, sort_keys=True).encode()
     ).hexdigest()
     now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    server_name = report.get("server", {}).get("name", KEYS[key])
+    server_name = report.get("server", {}).get("name", key_label)
     gametype = report["gametype"]
 
     conn = connect()
@@ -243,7 +265,7 @@ def post_match():
                VALUES(?,?,?,?)
                ON CONFLICT(key_id) DO UPDATE SET
                  name=excluded.name, last_seen=excluded.last_seen""",
-            (key, server_name, now, now),
+            (key_id, server_name, now, now),
         )
         try:
             cur = conn.execute(
@@ -252,7 +274,7 @@ def post_match():
                    content_hash)
                    VALUES(?,?,?,?,?,?,?,?,?,?)""",
                 (
-                    key,
+                    key_id,
                     report["match_id"],
                     gametype,
                     report["map"],

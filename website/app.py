@@ -391,6 +391,21 @@ def player_page(player_id):
         (player_id,),
     )
 
+    kd_history = [
+        dict(r)
+        for r in query_all(
+            """
+            SELECT m.id, m.received_at, mp.frags, mp.deaths
+            FROM match_players mp
+            JOIN player_aliases pa ON pa.id = mp.alias_id
+            JOIN matches m ON m.id = mp.match_id
+            WHERE pa.player_id = ? AND mp.is_bot = 0
+            ORDER BY m.id ASC
+            """,
+            (player_id,),
+        )
+    ]
+
     return render_template(
         "player.html",
         player=player,
@@ -399,6 +414,7 @@ def player_page(player_id):
         stats=stats,
         weapons=weapons,
         history=history,
+        kd_history=kd_history,
     )
 
 
