@@ -152,7 +152,7 @@ working regardless.
 
 ## Keys & multi-server (operator/admin)
 
-- CA: generate once, keep `ca.d0sk`/`ca_0.d0si` secret, distribute `key_0.d0pk`.
+- (Stats server) CA: generate once, keep `ca.d0sk`/`ca_0.d0si` secret, distribute `key_0.d0pk`.
 - Per game server: `crypto_keygen` against the CA → `key_0.d0si`; register
   its ID fingerprint in `DM_STATS_FPS="<fp>=Label,..."` on the stats host.
 - Revoke = remove the fingerprint from `DM_STATS_FPS` + restart ingest.
@@ -177,7 +177,6 @@ rexuiz-dedicated -basedir /srv/rexuiz/b -dedicated +map ... &
 ```
 
 All instances POST to the same ingest URL; they are told apart by the
-signature fingerprint, never by port. (Alternative: one shared basedir with
-distinct key slots `sv_dm_stats_keyid 1,2,...` and `key_1.d0si`, `key_2.d0si`.)
+signature fingerprint. 
 
 See **DESIGN.md** for the architecture in depth.
