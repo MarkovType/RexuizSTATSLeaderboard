@@ -252,3 +252,14 @@ fingerprint, copies the signed `key_0.d0si` into the basedir, and removes
 `autoexec.cfg`. Then register the fingerprint in `DM_STATS_FPS` on the stats
 host and start playing: `start-rexuiz-server.sh`.
 
+
+### Building the matching game client
+
+`deploy/client/build-rexuiz-client.sh` builds `rexuiz-sdl` + `cl_1vs1-*.pk3`
+from the same forks as the server, reusing the server build's vendored deps
+(`build/libs`, incl. a **static SDL2**). It also writes `run-client.sh`, which
+sets `SDL_DYNAMIC_API=libSDL2.so` so the host's system SDL2 is dlopen'd at
+runtime (same mechanism as the official `rexuiz-linux-sdl-*` wrapper) —
+without it the static SDL2 has no video driver on Atomic. The client binary
+must be from the same build as the server or the client crashes with
+`CL_ParseTempEntity: bad type 0x85`.
