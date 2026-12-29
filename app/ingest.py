@@ -21,44 +21,32 @@ DB = BASE_DIR / "dm.db"
 SALT = os.environ.get("DM_STATS_SALT", "change-me-deployment-secret")
 
 
-def hash_key(key):
-    return hashlib.sha256(key.encode()).hexdigest()
 
+# Registered server ID fingerprints (d0_blind_id), from DM_STATS_FPS env var:
+# "<fingerprint>=Label,<fp2>=Label2". Fingerprints are base64 and may end in
+# '='; split each pair on the LAST '=' (labels never contain '=').
+import d0verify  # app/d0verify.py — ctypes over the vendored libd0_blind_id
 
-# API keys: plaintext keys are accepted via DM_STATS_KEYS env var at startup
-# and kept in memory ONLY to verify HMAC signatures — the key itself is never
-# sent by clients (no "key" field, no X-Api-Key). We store SHA-256(key) for
-# the servers table and keep the plaintext in KEY_PLAIN for HMAC verify.
-# Generate keys with: python3 -c "import secrets; print(secrets.token_urlsafe(32))"
-KEY_PLAIN = {
-    k: label
-    for k, label in (
-        # A fingerprint value may itself end with '=' (base64 padding), e.g.
-        # "AbC==Label". Split on the LAST '=' so the whole fingerprint stays
-        # in the key part; labels never contain '='.
+FPS = {
+    fp: label
+    for fp, label in (
         pair.rsplit("=", 1)
-        for pair in os.environ.get("DM_STATS_KEYS", "devkey1=local test server").split(",")
+        for pair in os.environ.get("DM_STATS_FPS", "").split(",")
         if "=" in pair
     )
 }
-KEY_HASHES = {hash_key(k): label for k, label in KEY_PLAIN.items()}
 
 
-def verify_signature(raw_body, signature_hex):
-    """HMAC-SHA256(raw_body, key) == signature_hex, for some registered key.
+def verify_detached(raw_body, sig_b64):
+    """Verify X-D0-Blind-ID-Detached-Signature over raw_body.
 
-    Returns (key_id, label) or None. The key never travels on the wire.
+    Returns the signer's registered fingerprint, or None.
     """
-    if not signature_hex:
+    if not sig_b64:
         return None
-    try:
-        sig = bytes.fromhex(signature_hex)
-    except ValueError:
-        return None
-    for key, label in KEY_PLAIN.items():
-        expected = hmac.new(key.encode(), raw_body, hashlib.sha256).digest()
-        if hmac.compare_digest(expected, sig):
-            return hash_key(key), label
+    for fp in FPS:
+        if d0verify.verify(raw_body, sig_b64, fp):
+            return fp
     return None
 
 app = Flask(__name__)
@@ -254,13 +242,15 @@ def ping():
 @app.post("/api/matches")
 def post_match():
     raw_body = request.get_data()
-    # Only auth: X-Signature = hex(HMAC-SHA256(raw_body, key)). The key
-    # itself is never accepted on the wire (no "key" field, no X-Api-Key).
-    sig = request.headers.get("X-Signature")
-    auth = verify_signature(raw_body, sig) if sig else None
-    if auth is None:
-        return fail("unknown api key", 401)
-    key_id, key_label = auth
+    # Only auth: X-D0-Blind-ID-Detached-Signature (d0_blind_id). No secret on
+    # the wire; the signer's ID fingerprint must be registered in DM_STATS_FPS.
+    sig = request.headers.get("X-D0-Blind-ID-Detached-Signature")
+    import sys
+    print("SIGHEADER:", repr(sig)[:80], "registered:", list(FPS.keys()), file=sys.stderr)
+    fp = verify_detached(raw_body, sig)
+    if fp is None:
+        return fail("unknown or bad signature", 401)
+    key_id, key_label = fp, FPS[fp]
     report = request.get_json(silent=True) or {}
     if report.get("schema_version") != 1:
         return fail("unsupported schema_version")
