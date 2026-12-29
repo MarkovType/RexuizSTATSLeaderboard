@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% block title %}Rexuiz DM stats - {{ mapname }}{% endblock %}
+
+{% block content %}
+
+<div class="page-heading">
+    <div class="eyebrow">MAP</div>
+    <h1>{{ mapname }}</h1>
+    <p class="muted">{{ total_matches }} matches played</p>
+</div>
+
+<section class="panel">
+    <div class="panel-title"><span>TOP SCORES</span></div>
+    <table class="table">
+        <thead>
+            <tr><th>#</th><th>PLAYER</th><th>SCORE</th><th>FRAGS</th><th>DEATHS</th><th>DATE</th><th></th></tr>
+        </thead>
+        <tbody>
+            {% for r in top %}
+            <tr>
+                <td>{{ loop.index }}</td>
+                <td><a href="/player/{{ r.player_id }}">{{ r.name|qcolor }}</a></td>
+                <td>{{ r.score }}</td>
+                <td>{{ r.frags }}</td>
+                <td>{{ r.deaths }}</td>
+                <td>{{ r.received_at }}</td>
+                <td><a href="/match/{{ r.match_id }}">VIEW</a></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7" class="empty">No matches on this map yet.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</section>
+
+<section class="panel">
+    <div class="panel-title"><span>RECENT MATCHES ON THIS MAP</span></div>
+    <table class="table">
+        <thead>
+            <tr><th>RECEIVED</th><th>MODE</th><th>SERVER</th><th>PLAYERS</th><th></th></tr>
+        </thead>
+        <tbody>
+            {% for m in matches %}
+            <tr>
+                <td>{{ m.received_at }}</td>
+                <td>{{ m.gametype }}</td>
+                <td>{{ m.server }}</td>
+                <td>{{ m.players }}</td>
+                <td><a href="/match/{{ m.id }}">VIEW</a></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="empty">None.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</section>
+
+{% endblock %}

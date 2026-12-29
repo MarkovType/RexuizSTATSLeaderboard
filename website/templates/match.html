@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block title %}Rexuiz DM stats - {{ match.started_at or match.received_at }}{% endblock %}
+
+{% block content %}
+
+<div class="page-heading">
+    <div class="eyebrow">{{ match.gametype|upper }} - {{ match.map }}</div>
+    <h1>{{ match.started_at or match.received_at }}</h1>
+    <p class="muted">
+        {{ match.server }} - {{ match.duration|round|int }}s
+    </p>
+</div>
+
+<section class="panel">
+
+    <div class="panel-title"><span>SCOREBOARD</span></div>
+
+    <table class="table">
+        <thead>
+            <tr>
+                <th>PLAYER</th>
+                <th>SCORE</th>
+                <th>FRAGS</th>
+                <th>DEATHS</th>
+                <th>K/D</th>
+                <th>DMG DEALT</th>
+                <th>DMG TAKEN</th>
+                <th>PLAYTIME</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for p in players %}
+            <tr>
+                <td>
+                    <a href="/player/{{ p.player_id }}">{{ p.name|qcolor }}</a>
+                    {% if p.is_bot %}<span class="badge-bot">BOT</span>{% endif %}
+                </td>
+                <td>{{ p.score }}</td>
+                <td>{{ p.frags }}</td>
+                <td>{{ p.deaths }}</td>
+                <td>{{ "%.2f"|format(p.frags / (p.deaths if p.deaths > 0 else 1)) }}</td>
+                <td>{{ p.damage_dealt|round|int }}</td>
+                <td>{{ p.damage_received|round|int }}</td>
+                <td>{{ p.playtime|round|int }}s</td>
+                <td></td>
+            </tr>
+            {% if p.weapons %}
+            <tr class="weapon-row">
+                <td colspan="9">
+                    <table class="table sub">
+                        <thead>
+                            <tr><th class="c-weapon">WEAPON</th><th>SHOTS</th><th>HITS</th><th>ACCURACY</th><th>KILLS</th><th>DEATHS</th><th>DAMAGE</th></tr>
+                        </thead>
+                        <tbody>
+                            {% for w in p.weapons %}
+                            <tr>
+                                <td class="c-weapon">{{ w.weapon }}</td>
+                                <td>{{ w.shots }}</td>
+                                <td>{{ w.hits }}</td>
+                                <td>{{ "%.1f"|format(100.0 * w.hits / w.shots if w.shots > 0 else 0) }}%</td>
+                                <td>{{ w.kills }}</td>
+                                <td>{{ w.deaths }}</td>
+                                <td>{{ w.damage|round|int }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </td>
+            </tr>
+            {% endif %}
+            {% else %}
+            <tr><td colspan="9" class="empty">No players.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+</section>
+
+{% endblock %}

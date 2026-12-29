@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+
+{% block title %}Rexuiz DM stats{% endblock %}
+
+{% block content %}
+
+<section class="hero">
+
+    <div>
+        <div class="eyebrow">REXUIZ DM</div>
+        <h1>LEADERBOARD</h1>
+        <p>
+            From Best Akimbo Server Ever
+        </p>
+    </div>
+
+</section>
+
+{% if most_frags or best_acc %}
+<div class="champions-board">
+
+    <section class="panel">
+        <div class="panel-title">
+            <span>CHAMPIONS</span>
+            <span class="panel-mark">REXUIZ</span>
+        </div>
+
+        <div class="champions-grid">
+            {% if most_frags %}
+            <div class="champion-card">
+                <div class="champion-title">MOST FRAGS CHAMPION</div>
+                <div class="champion-name">
+                    <a href="/player/{{ most_frags.player_id }}">{{ most_frags.canonical_name }}</a>
+                </div>
+                <div class="champion-stat">
+                    {{ most_frags.total_frags }} frags in {{ most_frags.matches }} matches
+                </div>
+            </div>
+            {% endif %}
+
+            {% if best_acc %}
+            <div class="champion-card">
+                <div class="champion-title">BEST ACCURACY CHAMPION</div>
+                <div class="champion-name">
+                    <a href="/player/{{ best_acc.player_id }}">{{ best_acc.canonical_name }}</a>
+                </div>
+                <div class="champion-stat">
+                    {{ "%.1f"|format(best_acc.acc) }}% accuracy ({{ best_acc.shots }} shots)
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </section>
+
+</div>
+{% endif %}
+
+<section class="panel">
+
+    <div class="panel-title">
+        <span>RECENT MATCHES</span>
+        <a class="panel-link" href="/matches">VIEW ALL</a>
+    </div>
+
+    <table class="table">
+        <thead>
+            <tr>
+                <th>MATCH TIME</th>
+                <th>SERVER</th>
+                <th>MODE</th>
+                <th>MAP</th>
+                <th>PLAYERS</th>
+                <th>DURATION</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for m in matches %}
+            <tr>
+                <td>{{ m.started_at or m.received_at }}</td>
+                <td>{{ m.server }}</td>
+                <td>{{ m.gametype }}</td>
+                <td><a href="/map/{{ m.map|urlencode }}">{{ m.map }}</a></td>
+                <td>{{ m.players }}</td>
+                <td>{{ m.duration|round|int }}s</td>
+                <td><a href="/match/{{ m.id }}">VIEW</a></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7" class="empty">No matches yet.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+</section>
+
+{% endblock %}

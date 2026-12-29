@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+
+{% block title %}Rexuiz DM stats - {{ player.canonical_name }}{% endblock %}
+
+{% block content %}
+
+<div class="page-heading">
+    <div class="eyebrow">PLAYER</div>
+    <h1>{{ player.canonical_name }}</h1>
+</div>
+
+<section class="panel">
+    <div class="panel-title"><span>ALIASES</span></div>
+    <div class="alias-list">
+        {% for a in aliases %}
+            <span class="alias">{{ a.name|qcolor }}</span>
+        {% else %}
+            <span class="empty">No aliases.</span>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="panel">
+    <div class="panel-title"><span>PER-GAMETYPE RATINGS</span></div>
+    <table class="table">
+        <thead>
+            <tr><th>MODE</th><th>RATING</th><th>MATCHES</th></tr>
+        </thead>
+        <tbody>
+            {% for r in ratings %}
+            <tr>
+                <td>{{ r.gametype }}</td>
+                <td>{{ "%.0f"|format(r.rating) }}</td>
+                <td>{{ r.matches_played }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="empty">No ratings yet.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</section>
+
+<section class="panel">
+    <div class="panel-title"><span>CAREER STATS</span></div>
+    <table class="table">
+        <thead>
+            <tr><th>MATCHES</th><th>WINS</th><th>FRAGS</th><th>DEATHS</th><th>K/D</th><th>SHOTS</th><th>HITS</th><th>ACCURACY</th><th>DAMAGE</th></tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>{{ stats.matches }}</td>
+                <td>{{ stats.wins }}</td>
+                <td>{{ stats.frags }}</td>
+                <td>{{ stats.deaths }}</td>
+                <td>{{ "%.2f"|format(stats.frags / (stats.deaths if stats.deaths > 0 else 1)) }}</td>
+                <td>{{ stats.shots }}</td>
+                <td>{{ stats.hits }}</td>
+                <td>{{ "%.1f"|format(100.0 * stats.hits / stats.shots if stats.shots > 0 else 0) }}%</td>
+                <td>{{ stats.damage|round|int }}</td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+
+<section class="panel">
+    <div class="panel-title"><span>PER-WEAPON CAREER</span></div>
+    <table class="table">
+        <thead>
+            <tr><th class="c-weapon">WEAPON</th><th>SHOTS</th><th>HITS</th><th>ACCURACY</th><th>KILLS</th><th>DEATHS</th><th>DAMAGE</th></tr>
+        </thead>
+        <tbody>
+            {% for w in weapons %}
+            <tr>
+                <td class="c-weapon">{{ w.weapon }}</td>
+                <td>{{ w.shots }}</td>
+                <td>{{ w.hits }}</td>
+                <td>{{ "%.1f"|format(100.0 * w.hits / w.shots if w.shots > 0 else 0) }}%</td>
+                <td>{{ w.kills }}</td>
+                <td>{{ w.deaths }}</td>
+                <td>{{ w.damage|round|int }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7" class="empty">No weapon stats yet.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</section>
+
+<section class="panel">
+    <div class="panel-title"><span>MATCH HISTORY</span></div>
+    <table class="table">
+        <thead>
+            <tr><th>DATE</th><th>MODE</th><th>MAP</th><th>SCORE</th><th>FRAGS</th><th>DEATHS</th><th></th></tr>
+        </thead>
+        <tbody>
+            {% for m in history %}
+            <tr>
+                <td>{{ m.received_at }}</td>
+                <td>{{ m.gametype }}</td>
+                <td><a href="/map/{{ m.map|urlencode }}">{{ m.map }}</a></td>
+                <td>{{ m.score }}</td>
+                <td>{{ m.frags }}</td>
+                <td>{{ m.deaths }}</td>
+                <td><a href="/match/{{ m.match_id }}">VIEW</a></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7" class="empty">No matches yet.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</section>
+
+{% endblock %}

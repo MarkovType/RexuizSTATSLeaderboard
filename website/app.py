@@ -1,0 +1,473 @@
+# ============================================================
+# website/app.py — read-only Flask views over app/dm.db
+# (mirrors the CTS website pattern: the ingest API is the only
+# writer; this app never modifies the database)
+# ============================================================
+
+import re
+import sqlite3
+from pathlib import Path
+
+from flask import Flask, abort, render_template, request
+from markupsafe import Markup, escape
+
+BASE_DIR = Path(__file__).resolve().parent
+DATABASE = BASE_DIR.parent / "app" / "dm.db"
+
+app = Flask(
+    __name__,
+    template_folder="templates",
+    static_folder="static",
+)
+
+# Quake color codes: ^0..^9, ^xRGB, ^^ (literal ^)
+QCOLOR = re.compile(r"\^([0-9])|\^[xX]([0-9a-fA-F]{3})|(\^\^)")
+QCOLOR_MAP = {
+    "0": "#000000", "1": "#e03030", "2": "#30e030", "3": "#e0e030",
+    "4": "#3030e0", "5": "#30e0e0", "6": "#e030e0", "7": "#e5e5e5",
+    "8": "#858585", "9": "#b0b0b0",
+}
+
+
+@app.template_filter("qcolor")
+def qcolor(name):
+    """Render a Quake-colored nickname as HTML spans, hiding the ^ codes."""
+    if not name:
+        return ""
+    out = []
+    span_open = False
+    pos = 0
+    for m in QCOLOR.finditer(name):
+        out.append(escape(name[pos:m.start()]))
+        if m.group(3):  # ^^ -> literal ^
+            out.append(escape("^"))
+        elif m.group(2):  # ^xRGB
+            color = "#" + m.group(2).lower()
+            if span_open:
+                out.append("</span>")
+            out.append(Markup(f'<span style="color:{color}">'))
+            span_open = True
+        else:  # ^0..^9
+            color = QCOLOR_MAP.get(m.group(1), "#e5e5e5")
+            if span_open:
+                out.append("</span>")
+            out.append(Markup(f'<span style="color:{color}">'))
+            span_open = True
+        pos = m.end()
+    out.append(escape(name[pos:]))
+    if span_open:
+        out.append("</span>")
+    return Markup("".join(str(p) for p in out))
+
+
+def get_db():
+    if not DATABASE.exists():
+        raise RuntimeError(f"Database not found: {DATABASE}")
+    conn = sqlite3.connect(DATABASE)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def query_one(sql, params=()):
+    conn = get_db()
+    try:
+        return conn.execute(sql, params).fetchone()
+    finally:
+        conn.close()
+
+
+def query_all(sql, params=()):
+    conn = get_db()
+    try:
+        return conn.execute(sql, params).fetchall()
+    finally:
+        conn.close()
+
+
+MATCH_SELECT = """
+    SELECT m.id, m.map, m.gametype, m.received_at, m.started_at,
+           m.duration, s.name AS server,
+           (SELECT COUNT(*) FROM match_players mp WHERE mp.match_id = m.id) AS players
+    FROM matches m JOIN servers s ON s.key_id = m.server_key_id
+"""
+
+
+# ============================================================
+# HOME
+# ============================================================
+
+@app.route("/")
+def index():
+    matches = query_all(MATCH_SELECT + " ORDER BY m.id DESC LIMIT 20")
+
+    most_frags = query_one(
+        """
+        SELECT p.id AS player_id, p.canonical_name,
+               SUM(mp.frags) AS total_frags, COUNT(*) AS matches
+        FROM match_players mp
+        JOIN player_aliases pa ON pa.id = mp.alias_id
+        JOIN players p ON p.id = pa.player_id
+        WHERE mp.is_bot = 0
+        GROUP BY p.id ORDER BY total_frags DESC LIMIT 1
+        """
+    )
+
+    best_acc = query_one(
+        """
+        SELECT p.id AS player_id, p.canonical_name,
+               SUM(w.shots) AS shots, SUM(w.hits) AS hits,
+               100.0 * SUM(w.hits) / NULLIF(SUM(w.shots), 0) AS acc
+        FROM match_player_weapons w
+        JOIN match_players mp ON mp.id = w.match_player_id
+        JOIN player_aliases pa ON pa.id = mp.alias_id
+        JOIN players p ON p.id = pa.player_id
+        WHERE mp.is_bot = 0
+        GROUP BY p.id HAVING SUM(w.shots) >= 100
+        ORDER BY acc DESC LIMIT 1
+        """
+    )
+
+    return render_template(
+        "index.html", matches=matches, most_frags=most_frags, best_acc=best_acc
+    )
+
+
+# ============================================================
+# MATCHES
+# ============================================================
+
+@app.route("/matches")
+def matches_page():
+    page = max(request.args.get("page", 1, type=int), 1)
+    per_page = 50
+
+    total = query_one("SELECT COUNT(*) FROM matches")[0]
+    rows = query_all(
+        MATCH_SELECT + " ORDER BY m.id DESC LIMIT ? OFFSET ?",
+        (per_page, (page - 1) * per_page),
+    )
+    pages = max((total + per_page - 1) // per_page, 1)
+
+    return render_template(
+        "matches.html", matches=rows, page=page, pages=pages
+    )
+
+
+@app.route("/match/<int:match_id>")
+def match_page(match_id):
+    match = query_one(
+        MATCH_SELECT + " WHERE m.id = ?", (match_id,)
+    )
+    if not match:
+        abort(404)
+
+    players = query_all(
+        """
+        SELECT mp.*, pa.name, pa.player_id,
+               p.canonical_name
+        FROM match_players mp
+        JOIN player_aliases pa ON pa.id = mp.alias_id
+        JOIN players p ON p.id = pa.player_id
+        WHERE mp.match_id = ?
+        ORDER BY mp.score DESC, mp.frags DESC
+        """,
+        (match_id,),
+    )
+
+    players = [dict(p) for p in players]
+    for p in players:
+        p["weapons"] = query_all(
+            """SELECT weapon, shots, hits, kills, deaths, damage
+               FROM match_player_weapons WHERE match_player_id = ?
+               ORDER BY kills DESC""",
+            (p["id"],),
+        )
+
+    return render_template("match.html", match=match, players=players)
+
+
+# ============================================================
+# LEADERBOARD
+# ============================================================
+
+@app.route("/leaderboard")
+def leaderboard():
+    gametypes = [
+        r[0]
+        for r in query_all(
+            "SELECT DISTINCT gametype FROM matches ORDER BY gametype"
+        )
+    ]
+    gametype = request.args.get("gametype") or (gametypes[0] if gametypes else "dm")
+    page = max(request.args.get("page", 1, type=int), 1)
+    per_page = 50
+
+    total = query_one(
+        """SELECT COUNT(*) FROM player_ratings WHERE gametype = ?""",
+        (gametype,),
+    )[0]
+
+    rows = query_all(
+        """
+        SELECT p.id AS player_id, p.canonical_name,
+               pr.rating, pr.matches_played,
+               COALESCE(s.wins, 0) AS wins,
+               COALESCE(s.frags, 0) AS frags,
+               COALESCE(s.deaths, 0) AS deaths,
+               COALESCE(s.shots, 0) AS shots_total,
+               COALESCE(s.hits, 0) AS hits_total,
+               100.0 * COALESCE(s.hits, 0) / NULLIF(COALESCE(s.shots, 0), 0) AS acc
+        FROM player_ratings pr
+        JOIN players p ON p.id = pr.player_id
+        LEFT JOIN (
+            SELECT pa.player_id,
+                   SUM(CASE WHEN mp.winner = 1 THEN 1 ELSE 0 END) AS wins,
+                   SUM(mp.frags) AS frags,
+                   SUM(mp.deaths) AS deaths,
+                   SUM(w.shots) AS shots,
+                   SUM(w.hits) AS hits
+            FROM match_players mp
+            JOIN player_aliases pa ON pa.id = mp.alias_id
+            JOIN matches m ON m.id = mp.match_id
+            LEFT JOIN match_player_weapons w ON w.match_player_id = mp.id
+            WHERE m.gametype = ? AND mp.is_bot = 0
+            GROUP BY pa.player_id
+        ) s ON s.player_id = p.id
+        WHERE pr.gametype = ?
+        ORDER BY pr.rating DESC
+        LIMIT ? OFFSET ?
+        """,
+        (gametype, gametype, per_page, (page - 1) * per_page),
+    )
+    pages = max((total + per_page - 1) // per_page, 1)
+
+    return render_template(
+        "leaderboard.html",
+        rows=rows,
+        gametypes=gametypes,
+        gametype=gametype,
+        page=page,
+        pages=pages,
+        per_page=per_page,
+    )
+
+
+# ============================================================
+# PLAYERS
+# ============================================================
+
+@app.route("/players")
+def players_page():
+    search = request.args.get("q", "").strip()
+    page = max(request.args.get("page", 1, type=int), 1)
+    per_page = 50
+
+    if search:
+        pattern = f"%{search}%"
+        total = query_one(
+            "SELECT COUNT(*) FROM players WHERE canonical_name LIKE ?",
+            (pattern,),
+        )[0]
+        rows = query_all(
+            """
+            SELECT p.id, p.canonical_name,
+                   (SELECT COUNT(*) FROM player_aliases pa WHERE pa.player_id = p.id) AS alias_count,
+               COALESCE(s.matches, 0) AS matches,
+               COALESCE(s.frags, 0) AS frags,
+               COALESCE(s.deaths, 0) AS deaths
+            FROM players p
+            LEFT JOIN (
+                SELECT pa.player_id, COUNT(DISTINCT mp.match_id) AS matches,
+                       SUM(mp.frags) AS frags, SUM(mp.deaths) AS deaths
+                FROM match_players mp
+                JOIN player_aliases pa ON pa.id = mp.alias_id
+                WHERE mp.is_bot = 0
+                GROUP BY pa.player_id
+            ) s ON s.player_id = p.id
+            WHERE p.canonical_name LIKE ?
+            ORDER BY p.canonical_name
+            LIMIT ? OFFSET ?
+            """,
+            (pattern, per_page, (page - 1) * per_page),
+        )
+    else:
+        total = query_one("SELECT COUNT(*) FROM players")[0]
+        rows = query_all(
+            """
+            SELECT p.id, p.canonical_name,
+                   (SELECT COUNT(*) FROM player_aliases pa WHERE pa.player_id = p.id) AS alias_count,
+               COALESCE(s.matches, 0) AS matches,
+               COALESCE(s.frags, 0) AS frags,
+               COALESCE(s.deaths, 0) AS deaths
+            FROM players p
+            LEFT JOIN (
+                SELECT pa.player_id, COUNT(DISTINCT mp.match_id) AS matches,
+                       SUM(mp.frags) AS frags, SUM(mp.deaths) AS deaths
+                FROM match_players mp
+                JOIN player_aliases pa ON pa.id = mp.alias_id
+                WHERE mp.is_bot = 0
+                GROUP BY pa.player_id
+            ) s ON s.player_id = p.id
+            ORDER BY p.canonical_name
+            LIMIT ? OFFSET ?
+            """,
+            (per_page, (page - 1) * per_page),
+        )
+
+    pages = max((total + per_page - 1) // per_page, 1)
+    return render_template(
+        "players.html", players=rows, search=search, page=page, pages=pages
+    )
+
+
+@app.route("/player/<int:player_id>")
+def player_page(player_id):
+    player = query_one(
+        "SELECT id, canonical_name FROM players WHERE id = ?", (player_id,)
+    )
+    if not player:
+        abort(404)
+
+    aliases = query_all(
+        """SELECT name, first_seen, last_seen FROM player_aliases
+           WHERE player_id = ? ORDER BY name""",
+        (player_id,),
+    )
+
+    ratings = query_all(
+        """SELECT gametype, rating, matches_played FROM player_ratings
+           WHERE player_id = ? ORDER BY rating DESC""",
+        (player_id,),
+    )
+
+    stats = query_one(
+        """
+        SELECT COUNT(DISTINCT mp.match_id) AS matches,
+               SUM(CASE WHEN mp.winner = 1 THEN 1 ELSE 0 END) AS wins,
+               SUM(mp.frags) AS frags,
+               SUM(mp.deaths) AS deaths,
+               SUM(mp.damage_dealt) AS damage,
+               COALESCE((SELECT SUM(w.shots) FROM match_player_weapons w
+                         JOIN match_players mp2 ON mp2.id = w.match_player_id
+                         JOIN player_aliases pa2 ON pa2.id = mp2.alias_id
+                         WHERE pa2.player_id = ? AND mp2.is_bot = 0), 0) AS shots,
+               COALESCE((SELECT SUM(w.hits) FROM match_player_weapons w
+                         JOIN match_players mp2 ON mp2.id = w.match_player_id
+                         JOIN player_aliases pa2 ON pa2.id = mp2.alias_id
+                         WHERE pa2.player_id = ? AND mp2.is_bot = 0), 0) AS hits
+        FROM match_players mp
+        JOIN player_aliases pa ON pa.id = mp.alias_id
+        WHERE pa.player_id = ? AND mp.is_bot = 0
+        """,
+        (player_id, player_id, player_id),
+    ) or {
+        "matches": 0, "wins": 0, "frags": 0, "deaths": 0,
+        "damage": 0, "shots": 0, "hits": 0,
+    }
+
+    weapons = query_all(
+        """
+        SELECT w.weapon, SUM(w.shots) AS shots, SUM(w.hits) AS hits,
+               SUM(w.kills) AS kills, SUM(w.deaths) AS deaths, SUM(w.damage) AS damage
+        FROM match_player_weapons w
+        JOIN match_players mp ON mp.id = w.match_player_id
+        JOIN player_aliases pa ON pa.id = mp.alias_id
+        WHERE pa.player_id = ? AND mp.is_bot = 0
+        GROUP BY w.weapon ORDER BY kills DESC
+        """,
+        (player_id,),
+    )
+
+    history = query_all(
+        """
+        SELECT mp.match_id, mp.score, mp.frags, mp.deaths, m.gametype,
+               m.map, m.received_at
+        FROM match_players mp
+        JOIN player_aliases pa ON pa.id = mp.alias_id
+        JOIN matches m ON m.id = mp.match_id
+        WHERE pa.player_id = ?
+        ORDER BY m.id DESC LIMIT 100
+        """,
+        (player_id,),
+    )
+
+    return render_template(
+        "player.html",
+        player=player,
+        aliases=aliases,
+        ratings=ratings,
+        stats=stats,
+        weapons=weapons,
+        history=history,
+    )
+
+
+# ============================================================
+# MAPS
+# ============================================================
+
+@app.route("/maps")
+def maps_page():
+    search = request.args.get("q", "").strip()
+    page = max(request.args.get("page", 1, type=int), 1)
+    per_page = 50
+
+    if search:
+        pattern = f"%{search}%"
+        total = query_one(
+            "SELECT COUNT(DISTINCT map) FROM matches WHERE map LIKE ?",
+            (pattern,),
+        )[0]
+        rows = query_all(
+            """SELECT map AS name, COUNT(*) AS matches FROM matches
+               WHERE map LIKE ? GROUP BY map ORDER BY matches DESC, map
+               LIMIT ? OFFSET ?""",
+            (pattern, per_page, (page - 1) * per_page),
+        )
+    else:
+        total = query_one("SELECT COUNT(DISTINCT map) FROM matches")[0]
+        rows = query_all(
+            """SELECT map AS name, COUNT(*) AS matches FROM matches
+               GROUP BY map ORDER BY matches DESC, map
+               LIMIT ? OFFSET ?""",
+            (per_page, (page - 1) * per_page),
+        )
+
+    pages = max((total + per_page - 1) // per_page, 1)
+    return render_template(
+        "maps.html", maps=rows, search=search, page=page, pages=pages
+    )
+
+
+@app.route("/map/<path:mapname>")
+def map_page(mapname):
+    total = query_one(
+        "SELECT COUNT(*) FROM matches WHERE map = ?", (mapname,)
+    )[0]
+
+    top = query_all(
+        """
+        SELECT mp.match_id, mp.score, mp.frags, mp.deaths, m.received_at,
+               pa.name, pa.player_id
+        FROM match_players mp
+        JOIN player_aliases pa ON pa.id = mp.alias_id
+        JOIN matches m ON m.id = mp.match_id
+        WHERE m.map = ? AND mp.is_bot = 0
+        ORDER BY mp.score DESC, mp.frags DESC
+        LIMIT 20
+        """,
+        (mapname,),
+    )
+
+    matches = query_all(
+        MATCH_SELECT + " WHERE m.map = ? ORDER BY m.id DESC LIMIT 20",
+        (mapname,),
+    )
+
+    return render_template(
+        "map.html", mapname=mapname, total_matches=total, top=top, matches=matches
+    )
+
+
+if __name__ == "__main__":
+    app.run(host="127.0.0.1", port=5001)

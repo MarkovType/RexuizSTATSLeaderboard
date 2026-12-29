@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+
+{% block title %}Rexuiz DM stats - Matches{% endblock %}
+
+{% block content %}
+
+<div class="page-heading">
+    <div class="eyebrow">DATABASE</div>
+    <h1>MATCHES</h1>
+</div>
+
+<section class="panel">
+
+    <table class="table">
+        <thead>
+            <tr>
+                <th>MATCH TIME</th>
+                <th>SERVER</th>
+                <th>MODE</th>
+                <th>MAP</th>
+                <th>PLAYERS</th>
+                <th>DURATION</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for m in matches %}
+            <tr>
+                <td>{{ m.started_at or m.received_at }}</td>
+                <td>{{ m.server }}</td>
+                <td>{{ m.gametype }}</td>
+                <td><a href="/map/{{ m.map|urlencode }}">{{ m.map }}</a></td>
+                <td>{{ m.players }}</td>
+                <td>{{ m.duration|round|int }}s</td>
+                <td><a href="/match/{{ m.id }}">VIEW</a></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7" class="empty">No matches found.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+</section>
+
+{% if pages > 1 %}
+<div class="pagination">
+    {% if page > 1 %}
+        <a href="?page={{ page - 1 }}">PREV</a>
+    {% endif %}
+    <span>PAGE {{ page }} / {{ pages }}</span>
+    {% if page < pages %}
+        <a href="?page={{ page + 1 }}">NEXT</a>
+    {% endif %}
+</div>
+{% endif %}
+
+{% endblock %}

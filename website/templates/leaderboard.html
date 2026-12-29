@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}Rexuiz DM stats - Leaderboard{% endblock %}
+
+{% block content %}
+
+<div class="page-heading">
+    <div class="eyebrow">RANKINGS</div>
+    <h1>LEADERBOARD</h1>
+</div>
+
+<nav class="tabs">
+    {% for gt in gametypes %}
+        <a href="?gametype={{ gt }}" class="{{ 'active' if gt == gametype else '' }}">{{ gt|upper }}</a>
+    {% endfor %}
+</nav>
+
+<section class="panel">
+
+    <table class="table">
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>PLAYER</th>
+                <th>RATING</th>
+                <th>MATCHES</th>
+                <th>WINS</th>
+                <th>FRAGS</th>
+                <th>DEATHS</th>
+                <th>K/D</th>
+                <th>ACCURACY</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in rows %}
+            <tr>
+                <td>{{ loop.index + (page - 1) * per_page }}</td>
+                <td><a href="/player/{{ r.player_id }}">{{ r.canonical_name }}</a></td>
+                <td>{{ "%.0f"|format(r.rating) }}</td>
+                <td>{{ r.matches_played }}</td>
+                <td>{{ r.wins }}</td>
+                <td>{{ r.frags }}</td>
+                <td>{{ r.deaths }}</td>
+                <td>{{ "%.2f"|format(r.frags / (r.deaths if r.deaths > 0 else 1)) }}</td>
+                <td>{{ "%.1f"|format(r.acc) }}%</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="9" class="empty">No players yet.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+</section>
+
+{% if pages > 1 %}
+<div class="pagination">
+    {% if page > 1 %}
+        <a href="?gametype={{ gametype }}&page={{ page - 1 }}">PREV</a>
+    {% endif %}
+    <span>PAGE {{ page }} / {{ pages }}</span>
+    {% if page < pages %}
+        <a href="?gametype={{ gametype }}&page={{ page + 1 }}">NEXT</a>
+    {% endif %}
+</div>
+{% endif %}
+
+{% endblock %}
