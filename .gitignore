@@ -3,3 +3,4 @@ __pycache__/
 *.pyc
 app/dm.db
 app/dm.db-*
+.env

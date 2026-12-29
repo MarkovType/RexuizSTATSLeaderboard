@@ -11,15 +11,6 @@ Technical design for a statistics engine and website for Rexuiz deathmatch modes
 | Scope | All deathmatch variants (FFA, TDM, and other DM modes) |
 | Website stack | Python + Flask + SQLite, same philosophy as the CTS site |
 
-## 1. Why the CTS model cannot be reused as-is
-
-The CTS pipeline works because CTS produces **state**: the game mode keeps a cumulative fastest-times leaderboard, the server serves it as a static HTML page, and `cts_ingester.py` polls, hashes (SHA-256), diffs, and stores snapshots in SQLite (`scrapes`, `maps`, `players`, `player_aliases`, `records`, `record_history`).
-
-Deathmatch produces **events**: a match starts, ends, players leave, and nothing cumulative survives on the server. There is no page to poll and no current state to diff. The model is therefore inverted:
-
-- The **server** must become a *producer*: it accumulates per-player stats during the match and pushes a structured report when the match ends.
-- The **website project** must become an *event sink*: an authenticated ingest API that validates, deduplicates, and stores reports, plus read-only Flask views over the resulting database.
-
 ## 2. Architecture overview
 
 ```mermaid
@@ -41,8 +32,6 @@ Fallback path (recommended to keep enabled anyway): the server also writes each 
 ## 3. Server side (qcsrc of the 1vs1 mod)
 
 ### 3.1 Data already available in the mod
-
-The 1vs1 repo is a full Xonotic-derived QuakeC codebase, so most raw data exists:
 
 - **Score / frags / deaths**: scoring and scoreboard code (`qcsrc/server` scoring logic).
 - **Per-weapon accuracy**: the weapon-stats/accuracy system already tracks shots, hits, and damage per weapon per client, and is used to render the end-of-match accuracy scoreboard. Reuse it instead of writing a second accounting system.
@@ -119,7 +108,7 @@ Notes:
 
 ### 3.4 Transport: `uri_get`
 
-DarkPlaces and its forks expose an HTTP client to QuakeC (`uri_get`, the same mechanism Xonotic uses to report to its own stats server). At match end:
+DarkPlaces and its forks expose an HTTP client to QuakeC. At match end:
 
 1. Build the JSON string.
 2. POST it to the configured ingest URL with the server's API key in a header.

@@ -1,0 +1,14 @@
+[Unit]
+Description=Rexuiz DM stats website (read-only UI, port 5001)
+After=network.target rexuiz-stats-ingest.service
+
+[Service]
+Type=simple
+User=%i
+WorkingDirectory=/home/%i/Documents/Informatique/Programmation/Rexuiz/RexuizSTATSLeaderboard/RexuizSTATSLeaderboard
+ExecStart=/home/%i/Documents/Informatique/Programmation/Rexuiz/RexuizSTATSLeaderboard/RexuizSTATSLeaderboard/.venv/bin/python website/app.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

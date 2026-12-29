@@ -31,7 +31,7 @@ Pages: `/` home (champions, recent matches), `/matches`, `/match/<id>`,
 `/leaderboard?gametype=`, `/players`, `/player/<id>` (incl. K/D graph),
 `/maps`, `/map/<name>`.
 
-## Run (game server) — see SETUP.md for the full operator guide
+## Run (game server)
 
 ```bash
 # build

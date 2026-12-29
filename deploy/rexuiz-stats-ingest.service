@@ -1,0 +1,15 @@
+[Unit]
+Description=Rexuiz DM stats ingest API (POST /api/matches, port 5000)
+After=network.target
+
+[Service]
+Type=simple
+User=%i
+WorkingDirectory=/home/%i/Documents/Informatique/Programmation/Rexuiz/RexuizSTATSLeaderboard/RexuizSTATSLeaderboard
+EnvironmentFile=-/home/%i/Documents/Informatique/Programmation/Rexuiz/RexuizSTATSLeaderboard/RexuizSTATSLeaderboard/.env
+ExecStart=/home/%i/Documents/Informatique/Programmation/Rexuiz/RexuizSTATSLeaderboard/RexuizSTATSLeaderboard/.venv/bin/python app/ingest.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

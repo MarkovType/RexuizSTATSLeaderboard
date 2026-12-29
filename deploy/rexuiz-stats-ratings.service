@@ -1,0 +1,9 @@
+[Unit]
+Description=Recompute Rexuiz DM stats ratings (one-shot)
+After=rexuiz-stats-ingest.service
+
+[Service]
+Type=oneshot
+User=%i
+WorkingDirectory=/home/%i/Documents/Informatique/Programmation/Rexuiz/RexuizSTATSLeaderboard/RexuizSTATSLeaderboard
+ExecStart=/home/%i/Documents/Informatique/Programmation/Rexuiz/RexuizSTATSLeaderboard/RexuizSTATSLeaderboard/.venv/bin/python app/ratings.py
