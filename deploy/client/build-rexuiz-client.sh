@@ -77,17 +77,23 @@ cp "$SERVER_LIBS/lib/libd0_blind_id.so.0" "$OUT/" 2>/dev/null || true
 ln -sf libd0_blind_id.so.0 "$OUT/libd0_blind_id.so" 2>/dev/null || true
 cp "$SERVER_LIBS/lib/libd0_rijndael.so.0" "$OUT/" 2>/dev/null || true
 ln -sf libd0_rijndael.so.0 "$OUT/libd0_rijndael.so" 2>/dev/null || true
+# self-contained: base pk3s + new cl pk3 all in $OUT/data, single basedir
+mkdir -p "$OUT/data"
+cp "$SRC/1vs1"/cl_1vs1-*.pk3 "$OUT/data/"
+for srcdir in "${GAME_ROOT:-/run/media/system/jeux/Rexuiz}/data" /jeux/Rexuiz/data; do
+    if [ -d "$srcdir" ] && ls "$srcdir"/*.pk3 >/dev/null 2>&1; then
+        cp -n "$srcdir"/*.pk3 "$OUT/data/" 2>/dev/null || true
+        break
+    fi
+done
 cat > "$OUT/run-client.sh" <<'EOS'
 #!/bin/sh
-# run-client.sh — start the freshly built stats client.
-# Vendored static SDL2 is inside the binary; SDL_DYNAMIC_API makes it dlopen
-# the HOST system SDL2 (X11/Wayland) at runtime — same as the official
-# rexuiz-linux-sdl-* wrapper. Do NOT remove SDL_DYNAMIC_API.
+# Self-contained: base pk3s + new cl_1vs1 pk3 all live in this dir's data/,
+# so the fresh client mod always wins over any install-dir pk3.
 cd "$(dirname "$0")"
-GAME="${GAME_DIR:-/run/media/system/jeux/Rexuiz}"
 export SDL_DYNAMIC_API="${SDL_DYNAMIC_API:-/usr/lib64/libSDL2-2.0.so.0}"
 export LD_LIBRARY_PATH="/usr/lib64:$PWD${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-exec ./rexuiz-sdl -basedir "$GAME" -basedir "$PWD" "$@"
+exec ./rexuiz-sdl -basedir "$PWD" "$@"
 EOS
 chmod +x "$OUT/run-client.sh"
 echo "done — client in $OUT (run $OUT/run-client.sh; connect <host>:26020 in console)"
