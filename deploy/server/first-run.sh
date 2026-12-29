@@ -6,7 +6,7 @@
 # Usage: ./first-run.sh [server-dir] [ca-url]
 #   defaults: stats dir, CA at $STATS_VPS (default http://179.237.110.37:18080)
 set -u
-DEST="${1:-$(cd "$(dirname "$0")/../../stats" 2>/dev/null && pwd || echo /jeux/Rexuiz/stats)}"
+DEST="${1:-${STATS_DIR:-$(cd "$(dirname "$0")/../../stats" 2>/dev/null && pwd || echo /run/media/system/jeux/Rexuiz/stats)}}"
 CAURL="${2:-${STATS_VPS:-http://179.237.110.37:18080}/?ca=0&key=}"
 [ -x "$DEST/rexuiz-dedicated" ] || { echo "no rexuiz-dedicated in $DEST — run build-rexuiz-server-stats-enabled.sh first" >&2; exit 1; }
 [ -f "$DEST/key_0.d0pk" ] || { echo "missing $DEST/key_0.d0pk (CA public key) — copy dm-stats-ca/key_0.d0pk there" >&2; exit 1; }
