@@ -45,7 +45,7 @@ def verify_detached(raw_body, sig_b64):
     if not sig_b64:
         return None
     for fp in FPS:
-        if d0verify.verify(raw_body, sig_b64, fp):
+        if d0verify.verify(raw_body, sig_b64, query=b"", expected_fp=fp):
             return fp
     return None
 

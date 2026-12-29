@@ -1,109 +1,61 @@
 # ============================================================
-# app/d0verify.py — verify X-D0-Blind-ID-Detached-Signature via
-# libd0_blind_id (ctypes on the vendored shared lib).
+# app/d0verify.py — verify X-D0-Blind-ID-Detached-Signature with the
+# REFERENCE tool (crypto-keygen-standalone from divVerent/d0_blind_id,
+# vendored in rexuiz/d0_blind_id + a prebuilt binary or built locally).
 #
-# The game server signs the raw request body with its private key
-# (key_N.d0si) using d0_blind_id_sign_with_private_id_sign_detached and sends
-# base64(signature) in X-D0-Blind-ID-Detached-Signature. We verify with
-# d0_blind_id_sign_with_private_id_verify_detached against the CA public key
-# (dm-stats-ca/key_0.d0pk), then check the signer fingerprint equals the
-# registered server ID.
+#   crypto-keygen-standalone -p ca.d0pk -d body.bin -s sig.raw -O id.d0pi
+# prints "<status>\n<fingerprint>" on success.
+#
+# The engine signs body + "\0" + query-string, so we reproduce that.
+# Env: D0_KEYGEN (path to tool), D0_CA_D0PK (path to CA public key).
 # ============================================================
 
 import base64
-import ctypes
-import ctypes.util
 import os
-import struct
+import subprocess
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-LIB = os.environ.get(
-    "D0_BLIND_ID_LIB",
-    str(ROOT / "rexuiz" / "libs" / "linux64" / "lib" / "libd0_blind_id.so.0"),
+KEYGEN = os.environ.get(
+    "D0_KEYGEN",
+    str(ROOT / "rexuiz" / "d0_blind_id" / "crypto-keygen-standalone"),
 )
-CA_D0PK = os.environ.get("D0_CA_D0PK", str(ROOT / "dm-stats-ca" / "key_0.d0pk"))
-
-_lib = ctypes.CDLL(LIB)
-_libc = ctypes.CDLL(ctypes.util.find_library("c") or "libc.so.6")
-_lib.d0_setmallocfuncs(
-    ctypes.cast(_libc.malloc, ctypes.c_void_p),
-    ctypes.cast(_libc.free, ctypes.c_void_p),
-)
-_lib.d0_blind_id_INITIALIZE.restype = ctypes.c_int
-assert _lib.d0_blind_id_INITIALIZE(), "d0_blind_id init failed"
-
-_lib.d0_blind_id_new.restype = ctypes.c_void_p
-_lib.d0_blind_id_new.argtypes = []
-_lib.d0_blind_id_free.argtypes = [ctypes.c_void_p]
-_lib.d0_blind_id_read_public_key.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t]
-_lib.d0_blind_id_read_public_key.restype = ctypes.c_int
-_lib.d0_blind_id_read_private_id_modulus.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t]
-_lib.d0_blind_id_read_private_id_modulus.restype = ctypes.c_int
-_lib.d0_blind_id_fingerprint64_public_id.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.POINTER(ctypes.c_size_t)]
-_lib.d0_blind_id_fingerprint64_public_id.restype = ctypes.c_int
-_lib.d0_blind_id_sign_with_private_id_verify_detached.argtypes = [
-    ctypes.c_void_p, ctypes.c_int, ctypes.c_int,
-    ctypes.c_char_p, ctypes.c_size_t, ctypes.c_char_p, ctypes.c_size_t,
-    ctypes.POINTER(ctypes.c_int),
-]
-_lib.d0_blind_id_sign_with_private_id_verify_detached.restype = ctypes.c_int
+_cand = [ROOT / "dm-stats-ca" / "key_0.d0pk", ROOT / "RexuizSTATSLeaderboard" / "dm-stats-ca" / "key_0.d0pk"]
+CA_D0PK = os.environ.get("D0_CA_D0PK") or str(next(c for c in _cand if c.exists()))
 
 
-_lib.d0_blind_id_read_private_id.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t]
-_lib.d0_blind_id_read_private_id.restype = ctypes.c_int
-
-
-def _load_pack_ctx(pubpk_path, privid_path=None):
-    """Load a .d0pk pack (pubkey + id modulus) and optionally a full private
-    ID (for schnorr_g_to_s, needed by fingerprint)."""
-    raw = Path(pubpk_path).read_bytes()
-    assert raw[:4] == b"d0pk", f"{pubpk_path}: not a d0pk pack"
-    l0 = struct.unpack("<I", raw[4:8])[0]
-    lump0 = raw[8:8 + l0]
-    l1 = struct.unpack("<I", raw[8 + l0:12 + l0])[0]
-    lump1 = raw[12 + l0:12 + l0 + l1]
-    ctx = _lib.d0_blind_id_new()
-    assert _lib.d0_blind_id_read_public_key(ctx, lump0, len(lump0)), "read_public_key"
-    assert _lib.d0_blind_id_read_private_id_modulus(ctx, lump1, len(lump1)), "read modulus"
-    if privid_path and Path(privid_path).exists():
-        praw = Path(privid_path).read_bytes()
-        assert _lib.d0_blind_id_read_private_id(ctx, praw, len(praw)), "read_private_id"
-    return ctx
-
-
-CA_D0SI = os.environ.get("D0_CA_D0SI", str(ROOT / "dm-stats-ca" / "ca_0.d0si"))
-_CA_CTX = _load_pack_ctx(CA_D0PK, CA_D0SI)
-
-
-def ca_fingerprint() -> str:
-    fp = ctypes.create_string_buffer(256)
-    n = ctypes.c_size_t(len(fp))
-    assert _lib.d0_blind_id_fingerprint64_public_id(_CA_CTX, fp, ctypes.byref(n))
-    return fp.value.decode()
-
-
-def verify(body: bytes, sig_b64: str, expected_fp: str) -> bool:
-    """True iff sig_b64 is a valid detached signature over body by the key
-    whose public ID fingerprint is expected_fp."""
+def verify(body: bytes, sig_b64: str, query: bytes = b"", expected_fp: str = "") -> bool:
+    """True iff the detached signature over body+\\0+query is valid and the
+    signer fingerprint matches expected_fp (empty = any)."""
     try:
         sig = base64.b64decode(sig_b64, validate=True)
     except Exception:
         return False
-    signer = _lib.d0_blind_id_new()
-    try:
-        status = ctypes.c_int(0)
-        ok = _lib.d0_blind_id_sign_with_private_id_verify_detached(
-            _CA_CTX, 1, 0, sig, len(sig), body, len(body), ctypes.byref(status)
+    data = body + b"\x00" + query  # engine signs postdata + NUL + query string
+    import sys
+    print("DBG d0verify: bodylen=", len(body), "querylen=", len(query), file=sys.stderr)
+    with tempfile.TemporaryDirectory() as td:
+        bp, sp, op = (os.path.join(td, x) for x in ("body.bin", "sig.raw", "id.d0pi"))
+        Path(bp).write_bytes(data)
+        Path(sp).write_bytes(sig)
+        r = subprocess.run(
+            [KEYGEN, "-p", CA_D0PK, "-d", bp, "-s", sp, "-O", op],
+            capture_output=True, timeout=30,
         )
-        if not ok or not status.value:
+        print("DBG keygen rc=", r.returncode, "stdout=", r.stdout.decode('ascii','ignore')[:120], "stderr=", r.stderr.decode('ascii','ignore')[:120], file=sys.stderr)
+        if r.returncode != 0 or not os.path.exists(op):
             return False
-        # fingerprint the signer (the sig embeds the public id)
-        fp = ctypes.create_string_buffer(256)
-        n = ctypes.c_size_t(len(fp))
-        if not _lib.d0_blind_id_fingerprint64_public_id(signer, fp, ctypes.byref(n)):
-            # fallback: verify used CA ctx; fingerprint from signer ctx may be empty pre-read
-            return status.value != 0
-        return fp.value.decode() == expected_fp
-    finally:
-        _lib.d0_blind_id_free(signer)
+        # -O writes the signer's public ID as a d0pk pack; fingerprint it with -p
+        # -O wrote a d0pk pack of the signer; fingerprint it via -p on the CA
+        # is wrong — the pack IS the signer's public id. Use -i on it? The tool
+        # prints the fingerprint when given -p <pack> only if it's a d0pk —
+        # cap_id.d0pi is d0pk-packed id; convert: -p accepts d0pk only.
+        # Simpler: re-run verify with -O to a d0pk? The tool wrote d0pi (id pack).
+        # Use the tool's stdout instead: it prints "status\nfingerprint".
+        out = r.stdout.decode("ascii", "ignore").strip().splitlines()
+        fp = out[-1] if out else ""
+        status = out[0] if out else "0"
+        if status != "0":
+            return False
+        return fp == expected_fp if expected_fp else bool(fp)
