@@ -57,6 +57,25 @@ set sv_dm_stats_url "https://stats.example.com/api/matches"
 set sv_dm_stats_send_ip 1
 ```
 
+## server.cfg reference (all sv_dm_stats* cvars)
+
+| Cvar | Default | Meaning |
+|---|---|---|
+| `sv_dm_stats` | `0` | master switch; `0` = completely off, zero overhead |
+| `sv_dm_stats_url` | `""` | ingest endpoint, e.g. `http://<vps>:81/api/matches` |
+| `sv_dm_stats_keyid` | `0` | d0_blind_id key slot (uses `key_0.d0pk`/`key_0.d0si`) |
+| `sv_dm_stats_http` | `0` | `1` = also try the engine's signed push (`crypto_uri_postbuf`); `0` = fallback file only |
+| `sv_dm_stats_send_ip` | `0` | `1` = include player IPs (hashed ingest-side, never stored) |
+| `sv_dm_stats_fallback_file` | `dm_stats_pending.jsonl` | JSONL fallback for the watcher |
+
+Match length is set with gametype cvars, not plain `timelimit`:
+`set g_dm_timelimit "10"`, `set g_dm_scorelimit "30"`.
+
+**Old Rexuiz binary without the dmstats code**: upgrade engine+mod as
+above, or scrape its `server.log`/`sv_stat` output with a small collector
+and POST to `/api/matches` yourself (register its fingerprint/HMAC key
+like any other server).
+
 ## Step-by-step: give a game server the stats-server CA public key
 
 Auth is d0_blind_id blind signatures (library:
@@ -67,20 +86,26 @@ host only needs the CA *public* key.
 1. **CA owner** generates the CA once (see `../dm-stats-ca/`):
    builds `key_0.d0pk` (public CA — distribute freely) and `ca_0.d0si`
    (private CA — never distribute, mode 600). The CA public fingerprint
-   (e.g. `k3GDzqB1OyFNiu8zaF1fQGvMJ5U8QMlKUK+Yyiv7Zwk=`) is shown at
+   (e.g. `qB3riYgMD+4zEzjWf9G79zBECWwgTFFn2pps5hyfX4U=`) is shown at
    generation and printed by `crypto_keys` on any host that loads it.
 2. **On each game server**, place the CA public key in the engine basedir:
    `cp key_0.d0pk <basedir>/key_0.d0pk` (verified at startup:
    `Loaded public key key_0.d0pk (fingerprint: …)`).
-3. **On the game server**, generate its own signed ID:
-   `crypto_keygen 0 http://<ca-service-url>/?ca=0&key=` in the server
-   console → writes `key_0.d0si` (private, stays on the server). The
-   server's public ID fingerprint is printed by `crypto_keys`.
-4. **On the stats host**, register that fingerprint:
+3. **On the game server**, generate its own signed ID. The CA signing
+   service only needs to be up for this step. Run in the server console
+   (or as a one-shot line in `server.cfg`, removed afterwards):
+   `crypto_keygen 0 http://<stats-vps-ip>:18080/?ca=0&key=`
+   → engine prints `Received signature …` and writes `key_0.d0si`
+   (private, stays on the server; it lands in the userdir or basedir).
+   The server's **public ID fingerprint** is shown by `crypto_keys`
+   (e.g. `kHsm7lOUylDg/DBq/kK9y7DuOcu7B8QB71IAn42PZiQ=`).
+4. **Game server admin sends that fingerprint to the stats host owner**
+   (Discord/whatever). On the stats host, register it:
    `DM_STATS_FPS="<server-id-fingerprint>=Server Name"` in `.env`,
-   restart `dm_ingest`. Ingest then verifies the
-   `X-D0-Blind-ID-Detached-Signature` header on every report against the
-   CA public key + registered fingerprint.
+   `sudo systemctl restart dm_ingest`. From then on the ingest verifies
+   the `X-D0-Blind-ID-Detached-Signature` header on every report against
+   the CA public key + this fingerprint. The server shows up on the
+   website under that label.
 
 Without a crypto build, skip steps 2–4 and use the **watcher** instead
 (HMAC with `DM_STATS_KEY`, see below) — `sv_dm_stats_http 0`.
