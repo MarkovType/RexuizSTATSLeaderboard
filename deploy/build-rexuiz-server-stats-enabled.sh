@@ -51,7 +51,7 @@ echo "CC=$CC PKG_CONFIG_PATH=$PKG_CONFIG_PATH"
 
 # ================================================================ fetch sources
 say "fetching source repos"
-clone() { if [ -d "$2/.git" ]; then git -C "$2" fetch -q --depth 1 origin master && git -C "$2" checkout -q origin/master; else git clone -q --depth 1 "$1" "$2"; fi; }
+clone() { if [ -d "$2/.git" ]; then git -C "$2" fetch -q --depth 1 origin HEAD && git -C "$2" checkout -q FETCH_HEAD; else git clone -q --depth 1 "$1" "$2"; fi; }
 clone https://github.com/MarkovType/rexuiz.git        "$SRC/rexuiz"
 clone https://github.com/MarkovType/DarkPlacesRM.git  "$SRC/DarkPlacesRM"
 clone https://github.com/MarkovType/1vs1.git           "$SRC/1vs1"
