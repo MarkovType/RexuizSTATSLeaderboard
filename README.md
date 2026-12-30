@@ -81,7 +81,7 @@ https://github.com/divVerent/d0_blind_id, BSD-3-Clause, vendored in
 host only needs the CA *public* key.
 
 1. **CA owner** generates the CA once (see `../dm-stats-ca/ (stats_ca-*)`):
-   builds `server_0.d0pk` (public CA — distribute freely) and `ca_0.d0si`
+   builds `stats_ca-public.d0pk` (CA public — distribute freely) and `stats_ca-signed-id.d0si`
    (private CA — never distribute, mode 600). The CA public fingerprint
    (e.g. `qB3riYgMD+4zEzjWf9G79zBECWwgTFFn2pps5hyfX4U=`) is shown at
    generation and printed by `crypto_keys` on any host that loads it.
