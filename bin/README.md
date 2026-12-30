@@ -22,3 +22,9 @@ Use the deploy script from this repo (`deploy/first-run.sh`):
 
 The fingerprint is what the stats server uses to authenticate pushes
 (`X-D0-Blind-ID-Detached-Signature`); the private ID never leaves the game host.
+
+## Mod files (`bin/data/`)
+
+`1vs1.dat`, `1vs1.cfg`, `cl_1vs1-<buildstamp>.pk3` — the 1vs1 mod (with dmstats).
+Copy them into the game install's `data/` and add `exec 1vs1.cfg` at the top of
+`data/server.cfg` (it sets `sv_progs 1vs1.dat`; without it the mod never loads).
