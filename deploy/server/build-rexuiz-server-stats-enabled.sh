@@ -238,7 +238,7 @@ minplayers 2
 maxplayers 16
 sv_dm_stats 1
 set sv_dm_stats_keyid 0
-set sv_dm_stats_url "${STATS_VPS:-http://179.237.110.37:81}/api/matches"
+set sv_dm_stats_url "http://179.237.110.37:81/api/matches"
 set sv_dm_stats_send_ip 1
 log_file server.log
 EOS
