@@ -119,7 +119,7 @@ Proposed cvars (added to `1vs1.cfg`):
 ```
 sv_dm_stats 1
 sv_dm_stats_url "https://dmstats.rexuiz.com/api/matches"
-sv_dm_stats_keyid 0   # d0_blind_id key slot (key_0.d0si)
+sv_dm_stats_keyid 0   # d0_blind_id key slot (server_0.d0si)
 sv_dm_stats_fallback_file "dm_stats_pending.jsonl"
 sv_dm_stats_fallback_maxkb 4096
 ```

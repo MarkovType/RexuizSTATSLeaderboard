@@ -51,7 +51,7 @@ cd DarkPlacesRM && make sv-rexuiz DP_LINK_CRYPTO=shared LIB_CRYPTO="-L../libs/li
 ```
 sv_dm_stats 1
 set sv_dm_stats_http 1                      # native signed push (needs crypto build + key)
-set sv_dm_stats_keyid 0                     # key slot: key_0.d0pk/key_0.d0si in the engine basedir
+set sv_dm_stats_keyid 0                     # key slot: server_0.d0pk/server_0.d0si in the engine basedir
 set sv_dm_stats_url "https://stats.example.com/api/matches"
 set sv_dm_stats_send_ip 1
 ```
@@ -62,7 +62,7 @@ set sv_dm_stats_send_ip 1
 |---|---|---|
 | `sv_dm_stats` | `0` | master switch; `0` = completely off, zero overhead |
 | `sv_dm_stats_url` | `""` | ingest endpoint, e.g. `http://<vps>:81/api/matches` |
-| `sv_dm_stats_keyid` | `0` | d0_blind_id key slot (uses `key_0.d0pk`/`key_0.d0si`) |
+| `sv_dm_stats_keyid` | `0` | d0_blind_id key slot (uses `server_0.d0pk`/`server_0.d0si`) |
 | `sv_dm_stats_send_ip` | `0` | `1` = include player IPs (hashed ingest-side, never stored) |
 
 Match length is set with gametype cvars, not plain `timelimit`:
@@ -80,19 +80,19 @@ https://github.com/divVerent/d0_blind_id, BSD-3-Clause, vendored in
 `rexuiz/d0_blind_id/`). The **CA** signs each game server's ID; the stats
 host only needs the CA *public* key.
 
-1. **CA owner** generates the CA once (see `../dm-stats-ca/`):
-   builds `key_0.d0pk` (public CA — distribute freely) and `ca_0.d0si`
+1. **CA owner** generates the CA once (see `../dm-stats-ca/ (stats_ca-*)`):
+   builds `server_0.d0pk` (public CA — distribute freely) and `ca_0.d0si`
    (private CA — never distribute, mode 600). The CA public fingerprint
    (e.g. `qB3riYgMD+4zEzjWf9G79zBECWwgTFFn2pps5hyfX4U=`) is shown at
    generation and printed by `crypto_keys` on any host that loads it.
 2. **On each game server**, place the CA public key in the engine basedir:
-   `cp key_0.d0pk <basedir>/key_0.d0pk` (verified at startup:
-   `Loaded public key key_0.d0pk (fingerprint: …)`).
+   `cp server_0.d0pk <basedir>/server_0.d0pk` (verified at startup:
+   `Loaded public key server_0.d0pk (fingerprint: …)`).
 3. **On the game server**, generate its own signed ID. The CA signing
    service only needs to be up for this step. Run in the server console
    (or as a one-shot line in `server.cfg`, removed afterwards):
    `crypto_keygen 0 http://<stats.example.com>:18080/?ca=0&key=`
-   → engine prints `Received signature …` and writes `key_0.d0si`
+   → engine prints `Received signature …` and writes `server_0.d0si`
    (private, stays on the server; it lands in the userdir or basedir).
    The server's **public ID fingerprint** is shown by `crypto_keys`
    (e.g. `kHsm7lOUylDg/DBq/kK9y7DuOcu7B8QB71IAn42PZiQ=`) -> check `$HOME/.rexuiz/key_0-public-fp.txt`.
@@ -135,7 +135,7 @@ running as user `dmca` under
 sudo useradd -m -r -s /usr/sbin/nologin dmca
 sudo apt-get install -y libgmp-dev gcc
 sudo mkdir -p /opt/dm-ca
-# copy rexuiz/d0_blind_id/ + dm-stats-ca/ca_0.d0si there, then:
+# copy rexuiz/d0_blind_id/ + dm-stats-ca/stats_ca-signed-id.d0si there, then:
 sudo -u dmca bash -c 'cd /opt/dm-ca && gcc -O2 -o cashim cashim.c'   # cashim calls crypto-keygen-standalone -P ca.d0sk -j req -o resp
 # /etc/systemd/system/dm-ca-sign.service:
 #   [Service] User=dmca, WorkingDirectory=/opt/dm-ca,
@@ -147,13 +147,13 @@ sudo ufw allow 18080/tcp
 **It does not need to run all the time**: it is only contacted during
 `crypto_keygen` (one-time ID signing per game server). You can
 `sudo systemctl stop dm-ca-sign` when no new server is being onboarded and
-start it again when needed. The already-signed `key_0.d0si` files keep
+start it again when needed. The already-signed `server_0.d0si` files keep
 working regardless.
 
 ## Keys & multi-server (operator/admin)
 
-- (Stats server) CA: generate once, keep `ca.d0sk`/`ca_0.d0si` secret, distribute `key_0.d0pk`.
-- Per game server: `crypto_keygen` against the CA → `key_0.d0si`; register
+- (Stats server) CA: generate once, keep `ca.d0sk`/`ca_0.d0si` secret, distribute `server_0.d0pk`.
+- Per game server: `crypto_keygen` against the CA → `server_0.d0si`; register
   its ID fingerprint in `DM_STATS_FPS="<fp>=Label,..."` on the stats host.
 - Revoke = remove the fingerprint from `DM_STATS_FPS` + restart ingest.
 - Matches dedup on `(server_fp, match_id)` — many servers, one endpoint.
@@ -164,11 +164,11 @@ Give each instance its **own basedir** so each gets its own key pair:
 
 ```bash
 # host with two servers on :26010 and :26011
-mkdir -p /srv/rexuiz/a/data /srv/rexuiz/b/data   # both get key_0.d0pk copied in
+mkdir -p /srv/rexuiz/a/data /srv/rexuiz/b/data   # both get server_0.d0pk copied in
 # in each server.cfg: port 26010 / 26011, same sv_dm_stats_url, sv_dm_stats_keyid 0
 # onboard each once (CA service on the stats host only needs to be up for this):
 #   in each server console: crypto_keygen 0 http://<stats-vps>:18080/?ca=0&key=
-# -> each writes its own key_0.d0si and prints its own fingerprint
+# -> each writes its own server_0.d0si and prints its own fingerprint
 # on the stats host: DM_STATS_FPS="<fpA>=Server A,<fpB>=Server B"
 sudo systemctl restart dm_ingest
 # start both:
@@ -192,8 +192,8 @@ The runnable server is fully self-contained in **`$STATS_DIR/`** (user-independe
 | `$STATS_DIR/run.sh` (generated by `deploy/build-rexuiz-server-stats-enabled.sh`) | launcher: `cd` to its own dir, sets `LD_LIBRARY_PATH` to itself, execs the server on map `q1dm4_rex_v2` (edit the map/port in `data/server.cfg`) |
 | `$STATS_DIR/rexuiz-dedicated` | engine binary (built with DP_CRYPTO, d0_blind_id signing) |
 | `$STATS_DIR/libd0_blind_id.so{,.0}` | vendored d0_blind_id shared lib the engine dlopens |
-| `$STATS_DIR/key_0.d0pk` | **CA public key** — also needed by the stats host for verification |
-| `$STATS_DIR/key_0.d0si` | this server's **signed private ID** (secret; keep on this host only) |
+| `$STATS_DIR/server_0.d0pk` | **CA public key** — also needed by the stats host for verification |
+| `$STATS_DIR/server_0.d0si` | this server's **signed private ID** (secret; keep on this host only) |
 | `$STATS_DIR/data/` | game data: pk3s, `1vs1.dat`, `cl_1vs1-*.pk3`, `1vs1.cfg`, `menu.dat`, `server.cfg` |
 
 Project-side sources (this repo, not needed at runtime):
@@ -201,12 +201,12 @@ Project-side sources (this repo, not needed at runtime):
 | Path | What |
 |---|---|
 | `run-rexuiz-server.sh` | same launcher for the dev checkout at `$DEV_DIR (~/.rexuiz/arg)` |
-| `dm-stats-ca/` | CA material: `ca.d0sk` (private CA, secret), `key_0.d0pk` (public), README with the CA fingerprint |
+| `dm-stats-ca/` | CA material: `stats_ca-private.d0sk` (private CA, secret), `stats_ca-public.d0pk` (CA public key), README with the CA fingerprint |
 | `1vs1/` | game mod source (fork `MarkovType/1vs1`), builds the files copied into `data/` |
 | `rexuiz/` | build system; `rexuiz/DarkPlacesRM/` is the engine source, `rexuiz/d0_blind_id/` the vendored crypto lib + `crypto-keygen-standalone` verifier |
 | `RexuizSTATSLeaderboard/` | ingest API + website + systemd units (runs on the VPS) |
 
-VPS side: `/home/dm/RexuizSTATSLeaderboard/.env` holds `DM_STATS_FPS=<server fingerprint>=[ARG]Mark's server (STATS ENABLED)`; `/opt/dm-ca/` holds the CA (`ca.d0sk`, `key_0.d0pk`) for the signing service `dmca_sign` on port 18080.
+VPS side: `/home/dm/RexuizSTATSLeaderboard/.env` holds `DM_STATS_FPS=<server fingerprint>=[ARG]Mark's server (STATS ENABLED)`; `/opt/dm-ca/` holds the CA (`ca.d0sk`, `server_0.d0pk`) for the signing service `dmca_sign` on port 18080.
 
 ## Rebuilding the server
 
@@ -222,7 +222,7 @@ sudo ./build-rexuiz-server-stats-enabled.sh            # installs into $STATS_DI
 
 Works on Ubuntu (apt-get) and Fedora (dnf/yum) — it detects the package
 manager and installs git/gcc/make/gmp/zlib/png/jpeg/curl/ogg/vorbis/SDL2.
-`data/server.cfg` and the existing `key_0.d0si` are preserved if present.
+`data/server.cfg` and the existing `server_0.d0si` are preserved if present.
 
 ### No package manager (Atomic Fedora)
 
@@ -248,7 +248,7 @@ compiler, `make`, `tar`, `git` and `wget`/`curl` are required. Set
 
 `first-run.sh [dir] [ca-url]` runs the server once with
 `crypto_keygen` against the CA signing service, prints the server
-fingerprint, copies the signed `key_0.d0si` into the basedir, and removes
+fingerprint, copies the signed `server_0.d0si` into the basedir, and removes
 `autoexec.cfg`. Then register the fingerprint in `DM_STATS_FPS` on the stats
 host and start playing: `start-rexuiz-server.sh`.
 

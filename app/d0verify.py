@@ -3,7 +3,7 @@
 # REFERENCE tool (crypto-keygen-standalone from divVerent/d0_blind_id,
 # vendored in rexuiz/d0_blind_id + a prebuilt binary or built locally).
 #
-#   crypto-keygen-standalone -p ca.d0pk -d body.bin -s sig.raw -O id.d0pi
+#   crypto-keygen-standalone -p stats_ca.d0pk -d body.bin -s sig.raw -O id.d0pi
 # prints "<status>\n<fingerprint>" on success.
 #
 # The engine signs body + "\0" + query-string, so we reproduce that.
@@ -21,7 +21,7 @@ KEYGEN = os.environ.get(
     "D0_KEYGEN",
     str(ROOT / "rexuiz" / "d0_blind_id" / "crypto-keygen-standalone"),
 )
-_cand = [ROOT / "dm-stats-ca" / "key_0.d0pk", ROOT / "RexuizSTATSLeaderboard" / "dm-stats-ca" / "key_0.d0pk"]
+_cand = [ROOT / "dm-stats-ca" / "stats_ca-public.d0pk", ROOT / "RexuizSTATSLeaderboard" / "dm-stats-ca" / "stats_ca-public.d0pk"]
 CA_D0PK = os.environ.get("D0_CA_D0PK") or str(next(c for c in _cand if c.exists()))
 
 

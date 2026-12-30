@@ -219,7 +219,7 @@ for srcdir in "${GAME_ROOT:-$(dirname "$DEST")/Rexuiz/data}" "$(dirname "$DEST")
         break
     fi
 done
-[ -f "$ROOT/dm-stats-ca/key_0.d0pk" ] && cp "$ROOT/dm-stats-ca/key_0.d0pk" "$DEST/key_0.d0pk"
+[ -f "$ROOT/dm-stats-ca/stats_ca-public.d0pk" ] && cp "$ROOT/dm-stats-ca/stats_ca-public.d0pk" "$DEST/server_0.d0pk"
 cat > "$DEST/run.sh" <<'EOS'
 #!/bin/sh
 cd "$(dirname "$0")"
