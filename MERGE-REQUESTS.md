@@ -19,6 +19,11 @@ Proposed commits:
   cvars engine-side, because gmqcc corrupts string arg0 in builtin calls. Rationale:
   lets QC mods push authenticated JSON to a stats/leaderboard server with no shared
   secret — the receiver only needs the CA public key and the registered fingerprint.
+- **Key file naming** (`crypto.c`): per-instance keys are named
+  `server_<N>.d0pk` / `server_<N>.d0si` (and `server_<N>-public-fp.txt`) and live in the
+  instance's `data/` directory next to `server.cfg`, instead of `key_<N>.*` in the
+  userdir. Rationale: one obvious place for all per-instance secrets/config, no
+  userdir writes, no collisions between instances sharing a home dir.
 
 ## 2. kasymovga/1vs1
 
