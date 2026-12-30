@@ -134,11 +134,11 @@ running as user `dmca` under
 # on the VPS (once)
 sudo useradd -m -r -s /usr/sbin/nologin dmca
 sudo apt-get install -y libgmp-dev gcc
-sudo mkdir -p /opt/dm-ca
+sudo mkdir -p $DM_CA_DIR
 # copy rexuiz/d0_blind_id/ + dm-stats-ca/stats_ca-signed-id.d0si there, then:
 sudo -u dmca bash -c 'cd /opt/dm-ca && gcc -O2 -o cashim cashim.c'   # cashim calls crypto-keygen-standalone -P ca.d0sk -j req -o resp
 # /etc/systemd/system/dm-ca-sign.service:
-#   [Service] User=dmca, WorkingDirectory=/opt/dm-ca,
+#   [Service] User=dmca, WorkingDirectory=$DM_CA_DIR,
 #   ExecStart=/opt/dm-ca/cashim /opt/dm-ca/ca.d0sk 18080 /opt/dm-ca/tmp
 sudo systemctl enable --now dm-ca-sign.service
 sudo ufw allow 18080/tcp
