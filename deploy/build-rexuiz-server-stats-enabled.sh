@@ -14,7 +14,7 @@
 set -u
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-DEST="${1:-${STATS_DIR:-$(cd "$(dirname "$0")/../.." && pwd)}}"  # stats root = two levels up from deploy/server
+DEST="${1:-${STATS_DIR:-$(cd "$(dirname "$0")" && pwd)}}"  # stats root = script dir
 BUILD="$ROOT/build"
 SRC="$BUILD/src"
 DEPS="$BUILD/deps"
