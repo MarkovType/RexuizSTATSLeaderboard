@@ -252,14 +252,21 @@ fingerprint, copies the signed `key_0.d0si` into the basedir, and removes
 `autoexec.cfg`. Then register the fingerprint in `DM_STATS_FPS` on the stats
 host and start playing: `start-rexuiz-server.sh`.
 
+### Migrating an existing (stock) server to the stats build
 
-### Building the matching game client
+Keep the official install (from `server/update.sh`, the kasymovga gist) for data and
+clients; only the dedicated binary and mod pk3 change:
 
-`deploy/client/build-rexuiz-client.sh` builds `rexuiz-sdl` + `cl_1vs1-*.pk3`
-from the same forks as the server, reusing the server build's vendored deps
-(`build/libs`, incl. a **static SDL2**). It also writes `run-client.sh`, which
-sets `SDL_DYNAMIC_API=libSDL2.so` so the host's system SDL2 is dlopen'd at
-runtime (same mechanism as the official `rexuiz-linux-sdl-*` wrapper) —
-without it the static SDL2 has no video driver on Atomic. The client binary
-must be from the same build as the server or the client crashes with
-`CL_ParseTempEntity: bad type 0x85`.
+```sh
+# 1. build our server (deploy/server/build-rexuiz-server-stats-enabled.sh) into $STATS_DIR
+# 2. copy onto the old server:
+cp $STATS_DIR/rexuiz-dedicated /path/to/old/Rexuiz/linux-bins/x86_64/rexuiz-dedicated
+cp $STATS_DIR/libd0_*.so*        /path/to/old/Rexuiz/linux-bins/x86_64/   # engine dlopens these
+cp $STATS_DIR/data/cl_1vs1-*.pk3 /path/to/old/Rexuiz/data/
+# 3. in old data/: zzz-csqc-fix.pk3 with 'csqc_progname cl_1vs1.dat' in rexuiz-extra.cfg
+# 4. server.cfg: sv_dm_stats 1, sv_dm_stats_keyid 0, sv_dm_stats_url http://<vps>:81/api/matches
+# 5. first-run.sh once for the signed key, register fingerprint in VPS DM_STATS_FPS
+```
+Clients stay 100% stock (official rexuiz-linux-sdl-*) and download cl_1vs1.dat from the server.
+
+
