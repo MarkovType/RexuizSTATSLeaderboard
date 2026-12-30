@@ -3,7 +3,7 @@
 # REFERENCE tool (crypto-keygen-standalone from divVerent/d0_blind_id,
 # vendored in rexuiz/d0_blind_id + a prebuilt binary or built locally).
 #
-#   crypto-keygen-standalone -p stats_ca.d0pk -d body.bin -s sig.raw -O id.d0pi
+#   crypto-keygen-standalone -p stats_ca-public.d0pk -d body.bin -s sig.raw -O id.d0pi
 # prints "<status>\n<fingerprint>" on success.
 #
 # The engine signs body + "\0" + query-string, so we reproduce that.
@@ -11,10 +11,13 @@
 # ============================================================
 
 import base64
+import logging
 import os
 import subprocess
 import tempfile
 from pathlib import Path
+
+log = logging.getLogger("d0verify")
 
 ROOT = Path(__file__).resolve().parents[2]
 KEYGEN = os.environ.get(
@@ -33,26 +36,28 @@ def verify(body: bytes, sig_b64: str, query: bytes = b"", expected_fp: str = "")
     except Exception:
         return False
     data = body + b"\x00" + query  # engine signs postdata + NUL + query string
-    import sys
     with tempfile.TemporaryDirectory() as td:
         bp, sp, op = (os.path.join(td, x) for x in ("body.bin", "sig.raw", "id.d0pi"))
         Path(bp).write_bytes(data)
         Path(sp).write_bytes(sig)
-        r = subprocess.run(
-            [KEYGEN, "-p", CA_D0PK, "-d", bp, "-s", sp, "-O", op],
-            capture_output=True, timeout=30,
-        )
-        if r.returncode != 0 or not os.path.exists(op):
+        try:
+            r = subprocess.run(
+                [KEYGEN, "-p", CA_D0PK, "-d", bp, "-s", sp, "-O", op],
+                capture_output=True, timeout=30,
+            )
+        except Exception as e:
+            log.warning("d0verify: tool failed to run: %s", e)
             return False
-        # -O writes the signer's public ID as a d0pk pack; fingerprint it with -p
-        # -O wrote a d0pk pack of the signer; fingerprint it via -p on the CA
-        # is wrong — the pack IS the signer's public id. Use -i on it? The tool
-        # prints the fingerprint when given -p <pack> only if it's a d0pk —
-        # cap_id.d0pi is d0pk-packed id; convert: -p accepts d0pk only.
-        # Simpler: re-run verify with -O to a d0pk? The tool wrote d0pi (id pack).
-        # Use the tool's stdout instead: it prints "status\nfingerprint".
+        if r.returncode != 0 or not os.path.exists(op):
+            log.warning(
+                "d0verify: rc=%s op_exists=%s stderr=%r stdout=%r",
+                r.returncode, os.path.exists(op),
+                r.stderr[:200], r.stdout[:200],
+            )
+            return False
         out = r.stdout.decode("ascii", "ignore").strip().splitlines()
         fp = out[-1] if out else ""
-        # the tool prints <status>\n<fingerprint>; the fingerprint match is the
-        # real check (status semantics differ across tool versions)
-        return fp == expected_fp if expected_fp else bool(fp)
+        ok = (fp == expected_fp) if expected_fp else bool(fp)
+        if not ok:
+            log.warning("d0verify: fp mismatch got=%r expected=%r", fp, expected_fp)
+        return ok
