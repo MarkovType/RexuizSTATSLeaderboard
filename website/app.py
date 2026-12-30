@@ -84,6 +84,34 @@ def query_all(sql, params=()):
         conn.close()
 
 
+
+@app.context_processor
+def inject_servers():
+    sel = request.args.get("server") or "all"
+    name = "all servers"
+    if sel != "all":
+        row = query_one("SELECT name FROM servers WHERE key_id = ?", (sel,))
+        if row:
+            name = row["name"]
+    return {"servers": all_servers(), "sel_server": sel, "sel_name": name}
+
+
+def server_filter():
+    """Returns (where_sql_fragment, params, server_name) for the ?server= filter.
+    Default 'all' -> no filtering (stats from all servers combined)."""
+    servers = query_all("SELECT key_id, name FROM servers ORDER BY name")
+    sel = request.args.get("server") or "all"
+    if sel != "all":
+        row = query_one("SELECT key_id, name FROM servers WHERE key_id = ?", (sel,))
+        if row:
+            return " AND m.server_key_id = ?", [row["key_id"]], row["name"]
+    return "", [], "all"
+
+
+def all_servers():
+    return query_all("SELECT key_id, name FROM servers ORDER BY name")
+
+
 MATCH_SELECT = """
     SELECT m.id, m.map, m.gametype, m.received_at, m.started_at,
            m.duration, s.name AS server,
@@ -98,7 +126,11 @@ MATCH_SELECT = """
 
 @app.route("/")
 def index():
-    matches = query_all(MATCH_SELECT + " ORDER BY m.id DESC LIMIT 20")
+    fsql, fparams, _selname = server_filter()
+    matches = query_all(
+        MATCH_SELECT + " WHERE 1=1" + fsql + " ORDER BY m.id DESC LIMIT 20",
+        fparams,
+    )
 
     most_frags = query_one(
         """
@@ -147,15 +179,17 @@ def matches_page():
     page = max(request.args.get("page", 1, type=int), 1)
     per_page = 50
 
-    total = query_one("SELECT COUNT(*) FROM matches")[0]
+    fsql, fparams, _ = server_filter()
+    total = query_one("SELECT COUNT(*) FROM matches m WHERE 1=1" + fsql, fparams)[0]
     rows = query_all(
-        MATCH_SELECT + " ORDER BY m.id DESC LIMIT ? OFFSET ?",
-        (per_page, (page - 1) * per_page),
+        MATCH_SELECT + " WHERE 1=1" + fsql + " ORDER BY m.id DESC LIMIT ? OFFSET ?",
+        fparams + [per_page, (page - 1) * per_page],
     )
     pages = max((total + per_page - 1) // per_page, 1)
 
     return render_template(
-        "matches.html", matches=rows, page=page, pages=pages
+        "matches.html", matches=rows, page=page, pages=pages,
+        servers=all_servers(), sel_server=request.args.get("server") or "all",
     )
 
 
@@ -198,10 +232,12 @@ def match_page(match_id):
 
 @app.route("/leaderboard")
 def leaderboard():
+    fsql, fparams, _ = server_filter()
     gametypes = [
         r[0]
         for r in query_all(
-            "SELECT DISTINCT gametype FROM matches ORDER BY gametype"
+            "SELECT DISTINCT m.gametype FROM matches m WHERE 1=1" + fsql + " ORDER BY m.gametype",
+            fparams,
         )
     ]
     gametype = request.args.get("gametype") or (gametypes[0] if gametypes else "dm")
@@ -433,31 +469,34 @@ def maps_page():
     search = request.args.get("q", "").strip()
     page = max(request.args.get("page", 1, type=int), 1)
     per_page = 50
+    fsql, fparams, _ = server_filter()
+    fsql = fsql.replace("m.server_key_id", "server_key_id").replace(" AND ", " AND " )  # matches table alias-less
 
     if search:
         pattern = f"%{search}%"
         total = query_one(
-            "SELECT COUNT(DISTINCT map) FROM matches WHERE map LIKE ?",
-            (pattern,),
+            "SELECT COUNT(DISTINCT map) FROM matches WHERE map LIKE ?" + fsql,
+            (pattern,) + tuple(fparams),
         )[0]
         rows = query_all(
             """SELECT map AS name, COUNT(*) AS matches FROM matches
-               WHERE map LIKE ? GROUP BY map ORDER BY matches DESC, map
+               WHERE map LIKE ?""" + fsql + """ GROUP BY map ORDER BY matches DESC, map
                LIMIT ? OFFSET ?""",
-            (pattern, per_page, (page - 1) * per_page),
+            (pattern,) + tuple(fparams) + (per_page, (page - 1) * per_page),
         )
     else:
-        total = query_one("SELECT COUNT(DISTINCT map) FROM matches")[0]
+        total = query_one("SELECT COUNT(DISTINCT map) FROM matches WHERE 1=1" + fsql, fparams)[0]
         rows = query_all(
             """SELECT map AS name, COUNT(*) AS matches FROM matches
-               GROUP BY map ORDER BY matches DESC, map
+               WHERE 1=1""" + fsql + """ GROUP BY map ORDER BY matches DESC, map
                LIMIT ? OFFSET ?""",
-            (per_page, (page - 1) * per_page),
+            tuple(fparams) + (per_page, (page - 1) * per_page),
         )
 
     pages = max((total + per_page - 1) // per_page, 1)
     return render_template(
-        "maps.html", maps=rows, search=search, page=page, pages=pages
+        "maps.html", maps=rows, search=search, page=page, pages=pages,
+        servers=all_servers(), sel_server=request.args.get("server") or "all",
     )
 
 

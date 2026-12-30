@@ -32,6 +32,14 @@
         </a>
 
         <nav>
+            <form method="get" action="" style="display:inline;margin-right:1rem">
+                <select name="server" onchange="this.form.action=window.location.pathname;this.form.submit()">
+                    <option value="all" {% if sel_server == 'all' %}selected{% endif %}>ALL SERVERS</option>
+                    {% for s in servers %}
+                    <option value="{{ s.key_id }}" {% if sel_server == s.key_id %}selected{% endif %}>{{ s.name }}</option>
+                    {% endfor %}
+                </select>
+            </form>
             <a href="/">HOME</a>
             <a href="/maps">MAPS</a>
             <a href="/players">PLAYERS</a>
