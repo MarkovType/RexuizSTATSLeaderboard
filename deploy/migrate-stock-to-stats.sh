@@ -13,6 +13,10 @@ cp "$SRC/rexuiz-dedicated" "$STOCK/linux-bins/x86_64/rexuiz-dedicated"
 cp "$SRC"/libd0_*.so* "$STOCK/linux-bins/x86_64/"
 cp "$SRC/data"/cl_1vs1-*.pk3 "$STOCK/data/" 2>/dev/null || true
 cp "$SRC/data/1vs1.dat" "$STOCK/data/" 2>/dev/null || true
+cp "$SRC/data/1vs1.cfg" "$STOCK/data/" 2>/dev/null || true   # sv_progs 1vs1.dat — without it the mod (dmstats) never loads
+grep -q "^exec 1vs1.cfg" "$STOCK/data/server.cfg" 2>/dev/null || sed -i '1i exec 1vs1.cfg' "$STOCK/data/server.cfg"
+# enable stats inside 1vs1.cfg (it resets sv_dm_stats* after server.cfg)
+sed -i 's/^set sv_dm_stats 0$/set sv_dm_stats 1/; s/^set sv_dm_stats_url ""$/set sv_dm_stats_url "http:\/\/179.237.110.37:81\/api\/matches"/' "$STOCK/data/1vs1.cfg" 2>/dev/null || true
 # csqc progname fix pk3 (wins over base rexuiz.pk3)
 if [ -f "$SRC/data/zzz-csqc-fix.pk3" ]; then cp "$SRC/data/zzz-csqc-fix.pk3" "$STOCK/data/"; fi
 # CA public key for engine-side key ops
