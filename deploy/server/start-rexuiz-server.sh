@@ -1,8 +1,8 @@
 #!/bin/sh
-# start-rexuiz-server.sh — start the built DM-stats server from /jeux/Rexuiz/stats
+# start-rexuiz-server.sh — start the built DM-stats server from the stats root (two levels up)
 # (override the dir with $1). Runs in the foreground; pass -d to background.
 set -u
-DEST="${1:-${STATS_DIR:-$(cd "$(dirname "$0")/../../stats" 2>/dev/null && pwd || echo /run/media/system/jeux/Rexuiz/stats)}}"
+DEST="${1:-${STATS_DIR:-$(cd "$(dirname "$0")/../.." && pwd)}}"
 BG=0
 for a in "$@"; do
     case "$a" in

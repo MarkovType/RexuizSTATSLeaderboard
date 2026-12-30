@@ -1,7 +1,7 @@
 #!/bin/sh
 # build-rexuiz-server-stats-enabled.sh — autonomously build the Rexuiz DM-stats server
 # (gmqcc + 1vs1 mod with dmstats + d0_blind_id crypto engine) and install
-# everything into the stats dir (default: ../stats next to deploy/, or /jeux/Rexuiz/stats).
+# installs into the stats dir = two levels up from this script (deploy/server -> stats root).
 #
 # Platform independent, NO PACKAGE MANAGER NEEDED (works on Atomic Fedora):
 # all C dependencies are built from vendored source tarballs; only a POSIX
@@ -14,7 +14,7 @@
 set -u
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-DEST="${1:-${STATS_DIR:-$(cd "$(dirname "$0")/../../stats" 2>/dev/null && pwd || echo /run/media/system/jeux/Rexuiz/stats)}}"
+DEST="${1:-${STATS_DIR:-$(cd "$(dirname "$0")/../.." && pwd)}}"  # stats root = two levels up from deploy/server
 BUILD="$ROOT/build"
 SRC="$BUILD/src"
 DEPS="$BUILD/deps"
@@ -213,7 +213,7 @@ ln -sf libd0_rijndael.so.0 "$DEST/libd0_rijndael.so"
 cp "$LIBDIR/crypto-keygen-standalone" "$DEST/" 2>/dev/null || true
 cp "$SRC/1vs1/1vs1.dat" "$SRC/1vs1/1vs1.cfg" "$SRC/1vs1/menu.dat" "$DEST/data/"
 for p in "$SRC/1vs1"/cl_1vs1-*.pk3; do cp "$p" "$DEST/data/"; done
-for srcdir in "${GAME_ROOT:-/run/media/system/jeux/Rexuiz}/data" "$HOME/.local/share/rexuiz/data" /jeux/Rexuiz/data /run/media/system/jeux/Rexuiz/data; do
+for srcdir in "${GAME_ROOT:-$(dirname "$DEST")/Rexuiz/data}" "$(dirname "$DEST")/Rexuiz/data" "$HOME/.local/share/rexuiz/data"; do
     if [ -d "$srcdir" ] && ls "$srcdir"/*.pk3 >/dev/null 2>&1; then
         cp -n "$srcdir"/*.pk3 "$DEST/data/" 2>/dev/null || true
         break
