@@ -10,12 +10,17 @@ for a in "$@"; do
         /*) DEST="$a" ;;
     esac
 done
-[ -x "$DEST/rexuiz-dedicated" ] || { echo "no rexuiz-dedicated in $DEST — run build-rexuiz-server-stats-enabled.sh first" >&2; exit 1; }
+# binary resolution: stats-root layout first, then a migrated stock install layout.
+# NOTE: only the x86_64 linux-bins path is supported (other arches are not built here).
+BIN="$DEST/rexuiz-dedicated"
+[ -x "$BIN" ] || BIN="$DEST/linux-bins/x86_64/rexuiz-dedicated"
+[ -x "$BIN" ] || { echo "no rexuiz-dedicated in $DEST (nor linux-bins/x86_64) — run build/migrate first" >&2; exit 1; }
 cd "$DEST"
 export LD_LIBRARY_PATH="$PWD${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+[ -d "$DEST/linux-bins" ] && export LD_LIBRARY_PATH="$PWD/linux-bins/x86_64:$LD_LIBRARY_PATH"
 if [ "$BG" = 1 ]; then
-    nohup ./rexuiz-dedicated -basedir "$PWD" -dedicated +map "${MAP:-aggressor}" >> server-console.log 2>&1 &
+    nohup "$BIN" -basedir "$PWD" -dedicated +map "${MAP:-aggressor}" >> server-console.log 2>&1 &
     echo "started in background, pid $!, log: $DEST/server-console.log"
 else
-    exec ./rexuiz-dedicated -basedir "$PWD" -dedicated +map "${MAP:-aggressor}"
+    exec "$BIN" -basedir "$PWD" -dedicated +map "${MAP:-aggressor}"
 fi
