@@ -1070,3 +1070,29 @@ tr.weapon-row td {
 
     font-size: 11px;
 }
+
+/* mobile nav */
+#nav-toggle {
+    display: none;
+    background: none;
+    border: 1px solid #444;
+    color: #eee;
+    font-size: 22px;
+    padding: 4px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+@media (max-width: 850px) {
+    #nav-toggle { display: block; }
+    #site-nav {
+        display: none;
+        flex-direction: column;
+        width: 100%;
+        gap: 4px;
+    }
+    #site-nav.open { display: flex; }
+    #site-nav a { padding: 12px 8px; font-size: 13px; }
+    #site-nav .server-picker { width: 100%; margin: 0 0 6px 0; }
+    #site-nav .server-picker select { width: 100%; padding: 10px; font-size: 14px; }
+    .header-inner { flex-wrap: wrap; }
+}

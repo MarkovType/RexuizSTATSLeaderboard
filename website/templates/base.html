@@ -31,8 +31,9 @@
             <small>DM STATS</small>-->
         </a>
 
-        <nav>
-            <form method="get" action="" style="display:inline;margin-right:1rem">
+        <button id="nav-toggle" aria-label="Menu" aria-expanded="false">&#9776;</button>
+        <nav id="site-nav">
+            <form method="get" action="" class="server-picker">
                 <select name="server" onchange="this.form.action=window.location.pathname;this.form.submit()">
                     <option value="all" {% if sel_server == 'all' %}selected{% endif %}>ALL SERVERS</option>
                     {% for s in servers %}
@@ -64,5 +65,14 @@
     DM stats leaderboard - <a href="https://rexuiz.com/" target="_blank">rexuiz.com</a> - Made by <a href="https://github.com/MarkovType" target="_blank">MarkovType</a>
 </footer>
 
+<script>
+(function(){
+  var b = document.getElementById('nav-toggle'), n = document.getElementById('site-nav');
+  if (b && n) b.addEventListener('click', function(){
+    var open = n.classList.toggle('open');
+    b.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+})();
+</script>
 </body>
 </html>
