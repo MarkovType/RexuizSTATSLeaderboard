@@ -51,7 +51,7 @@ cd DarkPlacesRM && make sv-rexuiz DP_LINK_CRYPTO=shared LIB_CRYPTO="-L../libs/li
 ```
 sv_dm_stats 1
 set sv_dm_stats_http 1                      # native signed push (needs crypto build + key)
-set sv_dm_stats_keyid 0                     # key slot: server_0.d0pk/server_0.d0si in the engine basedir
+set sv_dm_stats_keyid 0                     # key slot: data/server_0.d0pk + data/server_0.d0si (next to server.cfg)
 set sv_dm_stats_url "https://stats.example.com/api/matches"
 set sv_dm_stats_send_ip 1
 ```
@@ -62,7 +62,7 @@ set sv_dm_stats_send_ip 1
 |---|---|---|
 | `sv_dm_stats` | `0` | master switch; `0` = completely off, zero overhead |
 | `sv_dm_stats_url` | `""` | ingest endpoint, e.g. `http://<vps>:81/api/matches` |
-| `sv_dm_stats_keyid` | `0` | d0_blind_id key slot (uses `server_0.d0pk`/`server_0.d0si`) |
+| `sv_dm_stats_keyid` | `0` | d0_blind_id key slot (uses `data/server_0.d0pk`/`data/server_0.d0si`) |
 | `sv_dm_stats_send_ip` | `0` | `1` = include player IPs (hashed ingest-side, never stored) |
 
 Match length is set with gametype cvars, not plain `timelimit`:
@@ -85,15 +85,15 @@ host only needs the CA *public* key.
    (private CA — never distribute, mode 600). The CA public fingerprint
    (e.g. `qB3riYgMD+4zEzjWf9G79zBECWwgTFFn2pps5hyfX4U=`) is shown at
    generation and printed by `crypto_keys` on any host that loads it.
-2. **On each game server**, place the CA public key in the engine basedir:
-   `cp server_0.d0pk <basedir>/server_0.d0pk` (verified at startup:
-   `Loaded public key server_0.d0pk (fingerprint: …)`).
+2. **On each game server**, place the CA public key as the engine's key slot 0:
+   `cp ../dm-stats-ca/stats_ca-public.d0pk <basedir>/data/server_0.d0pk`
+   (verified at startup: `Loaded public key server_0.d0pk (fingerprint: 3kJq+…)`).
 3. **On the game server**, generate its own signed ID. The CA signing
    service only needs to be up for this step. Run in the server console
    (or as a one-shot line in `server.cfg`, removed afterwards):
    `crypto_keygen 0 http://<stats.example.com>:18080/?ca=0&key=`
-   → engine prints `Received signature …` and writes `server_0.d0si`
-   (private, stays on the server; it lands in the userdir or basedir).
+   → engine prints `Received signature …` and writes `data/server_0.d0si`
+   (private, stays on the server).
    The server's **public ID fingerprint** is shown by `crypto_keys`
    (e.g. `kHsm7lOUylDg/DBq/kK9y7DuOcu7B8QB71IAn42PZiQ=`) -> check `data/server_0-public-fp.txt`.
 4. **Game server admin sends that fingerprint to the stats host owner**
@@ -194,7 +194,7 @@ The runnable server is fully self-contained in **`$STATS_DIR/`** (user-independe
 | `$STATS_DIR/libd0_blind_id.so{,.0}` | vendored d0_blind_id shared lib the engine dlopens |
 | `$STATS_DIR/data/server_0.d0pk` | this server's **public key/certificate** (d0_blind_id), next to `server.cfg` — the stats host fingerprints it to authenticate pushes |
 | `$STATS_DIR/data/server_0.d0si` | this server's **signed private ID** (secret; keep in `data/` only, never in `~/.rexuiz`) |
-| `$STATS_DIR/data/` | game data: pk3s, `1vs1.dat`, `cl_1vs1-*.pk3`, `1vs1.cfg`, `menu.dat`, `server.cfg` |
+| `$STATS_DIR/data/` | game data: pk3s, `1vs1.dat`, `cl_1vs1-<buildstamp>.pk3`, `1vs1.cfg`, `menu.dat`, `server.cfg` |
 
 Project-side sources (this repo, not needed at runtime):
 
@@ -214,7 +214,7 @@ VPS side: the service env file holds `DM_STATS_FPS=<server fingerprint>=[ARG]Mar
 official install (populated by `server/update.sh` from the kasymovga gist) into a
 stats server: copies the built `rexuiz-dedicated` + `libd0_*.so*` into the stock dir
 (and `linux-bins/x86_64/`), installs the mod files into `data/` (`1vs1.dat`,
-`cl_1vs1-*.pk3`, `1vs1.cfg` with `sv_progs 1vs1.dat`, `zzz-csqc-fix.pk3`),
+`cl_1vs1-<buildstamp>.pk3`, `1vs1.cfg` with `sv_progs 1vs1.dat`, `zzz-csqc-fix.pk3`),
 prepends `exec 1vs1.cfg` to `data/server.cfg`, enables `sv_dm_stats*` in `1vs1.cfg`
 (it is exec'd after `server.cfg`, so the cvars must live there to survive map init),
 and installs the CA public key as `data/server_0.d0pk`.
