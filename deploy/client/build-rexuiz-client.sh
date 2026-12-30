@@ -80,6 +80,9 @@ ln -sf libd0_rijndael.so.0 "$OUT/libd0_rijndael.so" 2>/dev/null || true
 # self-contained: base pk3s + new cl pk3 all in $OUT/data, single basedir
 mkdir -p "$OUT/data"
 cp "$SRC/1vs1"/cl_1vs1-*.pk3 "$OUT/data/"
+# force our CSQC: base rexuiz.pk3 sets csqc_progname csprogs.dat; a zzz- pk3 wins
+mkdir -p "$OUT/data/zzz-tmp" && printf 'csqc_progname cl_1vs1.dat\n' > "$OUT/data/zzz-tmp/default.cfg"
+(cd "$OUT/data/zzz-tmp" && zip -q ../zzz-csqc-fix.pk3 default.cfg) && rm -rf "$OUT/data/zzz-tmp"
 for srcdir in "${GAME_ROOT:-/run/media/system/jeux/Rexuiz}/data" /jeux/Rexuiz/data; do
     if [ -d "$srcdir" ] && ls "$srcdir"/*.pk3 >/dev/null 2>&1; then
         cp -n "$srcdir"/*.pk3 "$OUT/data/" 2>/dev/null || true
