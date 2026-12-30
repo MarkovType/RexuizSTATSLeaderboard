@@ -1,0 +1,14 @@
+[Unit]
+Description=Rexuiz DM stats game server
+After=network.target
+
+[Service]
+Type=simple
+User=rexuiz
+WorkingDirectory=/home/rexuiz/rexuiz
+ExecStart=/home/rexuiz/RexuizSTATSLeaderboard/deploy/start-rexuiz-server.sh /home/rexuiz/rexuiz
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
