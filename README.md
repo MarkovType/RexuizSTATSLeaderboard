@@ -212,9 +212,14 @@ VPS side: the service env file holds `DM_STATS_FPS=<server fingerprint>=[ARG]Mar
 
 `deploy/migrate-stock-to-stats.sh <stock-dir> [<stats-build-dir>]` converts a fresh
 official install (populated by `server/update.sh` from the kasymovga gist) into a
-stats server: copies the built `rexuiz-dedicated` + `libd0_*.so*` into
-`linux-bins/x86_64/`, the mod pk3s into `data/`, appends the `sv_dm_stats*` cvars to
-`data/server.cfg`, and copies the CA public key as `server_0.d0pk`.
+stats server: copies the built `rexuiz-dedicated` + `libd0_*.so*` into the stock dir
+(and `linux-bins/x86_64/`), installs the mod files into `data/` (`1vs1.dat`,
+`cl_1vs1-*.pk3`, `1vs1.cfg` with `sv_progs 1vs1.dat`, `zzz-csqc-fix.pk3`),
+prepends `exec 1vs1.cfg` to `data/server.cfg`, enables `sv_dm_stats*` in `1vs1.cfg`
+(it is exec'd after `server.cfg`, so the cvars must live there to survive map init),
+and installs the CA public key as `data/server_0.d0pk`.
+Server keys (`data/server_0.d0pk`, `data/server_0.d0si`, `data/server_0-public-fp.txt`)
+always live in the instance's `data/`, next to `server.cfg` — never in `~/.rexuiz`.
 Then `deploy/first-run.sh <stock-dir>` runs the keygen against the CA service and
 prints the server fingerprint; register it as `DM_STATS_FPS="<fp>=<Label>"` on the
 stats host and restart `dm_ingest`. Start with `deploy/start-rexuiz-server.sh`.
