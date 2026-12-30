@@ -8,14 +8,16 @@
 set -u
 DEST="${1:-${STATS_DIR:-$(cd "$(dirname "$0")" && pwd)}}"
 CAURL="${2:-${STATS_VPS:-http://179.237.110.37:18080}/?ca=0&key=}"
-[ -x "$DEST/rexuiz-dedicated" ] || { echo "no rexuiz-dedicated in $DEST — run build-rexuiz-server-stats-enabled.sh first" >&2; exit 1; }
+BIN="$DEST/rexuiz-dedicated"
+[ -x "$BIN" ] || BIN="$DEST/linux-bins/x86_64/rexuiz-dedicated"
+[ -x "$BIN" ] || { echo "no rexuiz-dedicated in $DEST (nor linux-bins/x86_64) — run build/migrate first" >&2; exit 1; }
 [ -f "$DEST/server_0.d0pk" ] || { echo "missing $DEST/server_0.d0pk (CA public key) — copy dm-stats-ca/stats_ca-public.d0pk there" >&2; exit 1; }
 
 cd "$DEST"
 export LD_LIBRARY_PATH="$PWD${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 printf 'crypto_keygen 0 %s\n' "$CAURL" > data/autoexec.cfg
 echo "running keygen against $CAURL (60s timeout)..."
-timeout 60 ./rexuiz-dedicated -basedir "$PWD" -dedicated -port 0 > first-run.log 2>&1 || true
+timeout 60 "$BIN" -basedir "$PWD" -dedicated -port 0 > first-run.log 2>&1 || true
 rm -f data/autoexec.cfg
 
 FP=$(grep -oE "public key fingerprint: [A-Za-z0-9+/=]+" first-run.log | tail -1 | awk '{print $4}')

@@ -208,6 +208,17 @@ Project-side sources (this repo, not needed at runtime):
 
 VPS side: the service env file holds `DM_STATS_FPS=<server fingerprint>=[ARG]Mark's server (STATS ENABLED)`; the CA dir holds `stats_ca-private.d0sk` / `stats_ca-public.d0pk` for the signing service `dmca_sign` on port 18080.
 
+## Migrating a stock server to a stats server
+
+`deploy/migrate-stock-to-stats.sh <stock-dir> [<stats-build-dir>]` converts a fresh
+official install (populated by `server/update.sh` from the kasymovga gist) into a
+stats server: copies the built `rexuiz-dedicated` + `libd0_*.so*` into
+`linux-bins/x86_64/`, the mod pk3s into `data/`, appends the `sv_dm_stats*` cvars to
+`data/server.cfg`, and copies the CA public key as `server_0.d0pk`.
+Then `deploy/first-run.sh <stock-dir>` runs the keygen against the CA service and
+prints the server fingerprint; register it as `DM_STATS_FPS="<fp>=<Label>"` on the
+stats host and restart `dm_ingest`. Start with `deploy/start-rexuiz-server.sh`.
+
 ## Rebuilding the server
 
 `build-rexuiz-server-stats-enabled.sh` (in this directory) autonomously clones the forks
