@@ -136,10 +136,10 @@ sudo useradd -m -r -s /usr/sbin/nologin dmca
 sudo apt-get install -y libgmp-dev gcc
 sudo mkdir -p $DM_CA_DIR
 # copy rexuiz/d0_blind_id/ + dm-stats-ca/stats_ca-signed-id.d0si there, then:
-sudo -u dmca bash -c 'cd /opt/dm-ca && gcc -O2 -o cashim cashim.c'   # cashim calls crypto-keygen-standalone -P ca.d0sk -j req -o resp
+sudo -u dmca bash -c 'cd $DM_CA_DIR && gcc -O2 -o cashim cashim.c'   # cashim calls crypto-keygen-standalone -P stats_ca-private.d0sk -j req -o resp
 # /etc/systemd/system/dm-ca-sign.service:
 #   [Service] User=dmca, WorkingDirectory=$DM_CA_DIR,
-#   ExecStart=/opt/dm-ca/cashim /opt/dm-ca/ca.d0sk 18080 /opt/dm-ca/tmp
+#   ExecStart=$DM_CA_DIR/cashim $DM_CA_DIR/stats_ca-private.d0sk 18080 $DM_CA_DIR/tmp
 sudo systemctl enable --now dm-ca-sign.service
 sudo ufw allow 18080/tcp
 ```
@@ -152,7 +152,7 @@ working regardless.
 
 ## Keys & multi-server (operator/admin)
 
-- (Stats server) CA: generate once, keep `ca.d0sk`/`ca_0.d0si` secret, distribute `server_0.d0pk`.
+- (Stats server) CA: generate once, keep `stats_ca-private.d0sk`/`stats_ca-signed-id.d0si` secret, distribute `stats_ca-public.d0pk`.
 - Per game server: `crypto_keygen` against the CA → `server_0.d0si`; register
   its ID fingerprint in `DM_STATS_FPS="<fp>=Label,..."` on the stats host.
 - Revoke = remove the fingerprint from `DM_STATS_FPS` + restart ingest.
