@@ -51,7 +51,7 @@ echo "CC=$CC PKG_CONFIG_PATH=$PKG_CONFIG_PATH"
 
 # ================================================================ fetch sources
 say "fetching source repos"
-clone() { [ -d "$2/.git" ] || git clone -q --depth 1 "$1" "$2"; }
+clone() { if [ -d "$2/.git" ]; then git -C "$2" fetch -q --depth 1 origin master && git -C "$2" checkout -q origin/master; else git clone -q --depth 1 "$1" "$2"; fi; }
 clone https://github.com/MarkovType/rexuiz.git        "$SRC/rexuiz"
 clone https://github.com/MarkovType/DarkPlacesRM.git  "$SRC/DarkPlacesRM"
 clone https://github.com/MarkovType/1vs1.git           "$SRC/1vs1"
@@ -140,7 +140,7 @@ then
     BIGNUM_BACKEND=gmp; BIGNUM_LIBS="-lgmp"; BIGNUM_SRC="d0_bignum-gmp.c"; BIGNUM_INC=""
     echo "using system gmp"
 else
-    BIGNUM_BACKEND=tommath; BIGNUM_LIBS=""; BIGNUM_SRC="d0_bignum-tommath.c"
+    BIGNUM_BACKEND=tommath; BIGNUM_LIBS="-ltommath"; BIGNUM_SRC="d0_bignum-tommath.c"
     # build libtommath (all .c in one archive)
     (cd "$SRC/libtommath" && "$CC" -O2 -fPIC -c *.c -I. >/dev/null 2>&1 && ar rcs "$LIBDIR/lib/libtommath.a" *.o) || { echo "TOMMATH BUILD FAILED" >&2; exit 1; }
 [ -s "$LIBDIR/lib/libtommath.a" ] || { echo "libtommath.a missing/empty" >&2; exit 1; }
