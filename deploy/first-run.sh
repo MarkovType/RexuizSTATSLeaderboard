@@ -27,19 +27,19 @@ if [ -z "$FP" ]; then
 fi
 # keygen saves to the engine userdir; copy into the basedir
 KEYSRC=""
-for c in "$HOME/.rexuiz/server_0.d0si" "$PWD/server_0.d0si"; do
+for c in "$DEST/data/server_0.d0si" "$PWD/data/server_0.d0si"; do
     [ -f "$c" ] && KEYSRC="$c" && break
     [ -f "$c" ] && [ -s "$c" ] && KEYSRC="$c" && break
 done
 # also scan homedir variants
 if [ -z "$KEYSRC" ]; then
-    KEYSRC=$(find "$HOME/.rexuiz" "$HOME/.config/rexuiz" -name server_0.d0si -size +0c 2>/dev/null | head -1)
+    KEYSRC=$(find "$DEST/data" -name server_0.d0si -size +0c 2>/dev/null | head -1)
 fi
 if [ -n "$KEYSRC" ]; then
-    cp "$KEYSRC" "$DEST/server_0.d0si"
-    echo "copied $KEYSRC -> $DEST/server_0.d0si"
+    cp "$KEYSRC" "$DEST/data/server_0.d0si"
+    echo "copied $KEYSRC -> $DEST/data/server_0.d0si"
 else
-    echo "ERROR: server_0.d0si not found — check first-run.log and your homedir" >&2; exit 1
+    echo "ERROR: data/server_0.d0si not found — check first-run.log" >&2; exit 1
 fi
 echo
 echo "SERVER FINGERPRINT: $FP"

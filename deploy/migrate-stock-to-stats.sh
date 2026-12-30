@@ -16,7 +16,7 @@ cp "$SRC/data/1vs1.dat" "$STOCK/data/" 2>/dev/null || true
 # csqc progname fix pk3 (wins over base rexuiz.pk3)
 if [ -f "$SRC/data/zzz-csqc-fix.pk3" ]; then cp "$SRC/data/zzz-csqc-fix.pk3" "$STOCK/data/"; fi
 # CA public key for engine-side key ops
-if [ -f "$SRC/server_0.d0pk" ]; then cp "$SRC/server_0.d0pk" "$STOCK/server_0.d0pk"; fi
+if [ -f "$SRC/server_0.d0pk" ]; then cp "$SRC/server_0.d0pk" "$STOCK/data/server_0.d0pk"; fi
 # server.cfg stats lines (append if missing)
 grep -q "^sv_dm_stats " "$STOCK/data/server.cfg" 2>/dev/null || cat >> "$STOCK/data/server.cfg" <<'CFG'
 sv_dm_stats 1
