@@ -15,12 +15,10 @@ done
 [ -x "$DEST/rexuiz-dedicated" ] || { echo "no rexuiz-dedicated in $DEST — run build-rexuiz-server-stats-enabled.sh first" >&2; exit 1; }
 cd "$DEST"
 export LD_LIBRARY_PATH="$PWD${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-BOTS="${BOTS:-3}"
 ARGS="-basedir $PWD -dedicated +map ${MAP:-aggressor}"
-ARGS="$ARGS +bot$BOTS"
 if [ "$BG" = 1 ]; then
     nohup ./rexuiz-dedicated $ARGS >> server-console.log 2>&1 &
-    echo "started in background, pid $! ($BOTS bots), log: $DEST/server-console.log"
+    echo "started in background, pid $! , log: $DEST/server-console.log"
 else
     exec ./rexuiz-dedicated $ARGS
 fi
