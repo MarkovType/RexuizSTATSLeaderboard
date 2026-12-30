@@ -11,7 +11,7 @@ CAURL="${2:-${STATS_VPS:-http://179.237.110.37:18080}/?ca=0&key=}"
 BIN="$DEST/rexuiz-dedicated"
 [ -x "$BIN" ] || BIN="$DEST/linux-bins/x86_64/rexuiz-dedicated"
 [ -x "$BIN" ] || { echo "no rexuiz-dedicated in $DEST (nor linux-bins/x86_64) — run build/migrate first" >&2; exit 1; }
-[ -f "$DEST/server_0.d0pk" ] || { echo "missing $DEST/server_0.d0pk (CA public key) — copy dm-stats-ca/stats_ca-public.d0pk there" >&2; exit 1; }
+[ -f "$DEST/data/server_0.d0pk" ] || { echo "missing $DEST/data/server_0.d0pk (CA public key) — copy dm-stats-ca/stats_ca-public.d0pk there" >&2; exit 1; }
 
 cd "$DEST"
 export LD_LIBRARY_PATH="$PWD${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
