@@ -95,7 +95,7 @@ host only needs the CA *public* key.
    → engine prints `Received signature …` and writes `server_0.d0si`
    (private, stays on the server; it lands in the userdir or basedir).
    The server's **public ID fingerprint** is shown by `crypto_keys`
-   (e.g. `kHsm7lOUylDg/DBq/kK9y7DuOcu7B8QB71IAn42PZiQ=`) -> check `$HOME/.rexuiz/key_0-public-fp.txt`.
+   (e.g. `kHsm7lOUylDg/DBq/kK9y7DuOcu7B8QB71IAn42PZiQ=`) -> check `$HOME/.rexuiz/server_0-public-fp.txt`.
 4. **Game server admin sends that fingerprint to the stats host owner**
    On the stats host, register it:
    `DM_STATS_FPS="<server-id-fingerprint>=Server Name"` in `.env`,
