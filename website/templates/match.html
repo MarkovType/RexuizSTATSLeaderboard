@@ -5,10 +5,10 @@
 {% block content %}
 
 <div class="page-heading">
-    <div class="eyebrow">{{ match.gametype|upper }} - {{ match.map }}</div>
-    <h1>{{ match.started_at or match.received_at }}</h1>
+    <div class="eyebrow">MATCH</div>
+    <h1>{{ match.map }}</h1>
     <p class="muted">
-        {{ match.server }} - {{ match.duration|round|int }}s
+        {{ match.server }} - {{ match.started_at or match.received_at }}
     </p>
 </div>
 
