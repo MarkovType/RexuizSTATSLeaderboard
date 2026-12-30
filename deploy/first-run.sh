@@ -11,11 +11,11 @@ CAURL="${2:-${STATS_VPS:-http://179.237.110.37:18080}/?ca=0&key=}"
 # stats-root binary only; linux-bins/x86_64 is reserved for bot launchers (stock layout)
 BIN="$DEST/rexuiz-dedicated"
 [ -x "$BIN" ] || { echo "no rexuiz-dedicated in $DEST — run build-rexuiz-server-stats-enabled.sh first" >&2; exit 1; }
-[ -f "$DEST/data/server_0.d0pk" ] || { echo "missing $DEST/data/server_0.d0pk (CA public key) — copy dm-stats-ca/stats_ca-public.d0pk there" >&2; exit 1; }
+[ -f "$DEST/data/server_1.d0pk" ] || { echo "missing $DEST/data/server_1.d0pk (CA public key) — copy dm-stats-ca/stats_ca-public.d0pk there" >&2; exit 1; }
 
 cd "$DEST"
 export LD_LIBRARY_PATH="$PWD${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-printf 'crypto_keygen 0 %s\n' "$CAURL" > data/autoexec.cfg
+printf 'crypto_keygen 0 %s\n' "$CAURL" > data/autoexec.cfg  # slot 0 = server's own key; CA pubkey lives in slot 1 (server_1.d0pk)
 echo "running keygen against $CAURL (60s timeout)..."
 timeout 60 "$BIN" -basedir "$PWD" -dedicated -port 0 > first-run.log 2>&1 || true
 rm -f data/autoexec.cfg
