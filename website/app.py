@@ -127,8 +127,14 @@ def index():
         """
     )
 
+    servers = query_all(
+        "SELECT name FROM servers ORDER BY name"
+    )
+    server_names = ", ".join(r["name"] for r in servers) or "none yet"
+
     return render_template(
-        "index.html", matches=matches, most_frags=most_frags, best_acc=best_acc
+        "index.html", matches=matches, most_frags=most_frags, best_acc=best_acc,
+        server_names=server_names,
     )
 
 
