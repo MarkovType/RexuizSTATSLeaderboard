@@ -17,7 +17,7 @@ cd "$DEST"
 export LD_LIBRARY_PATH="$PWD${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 BOTS="${BOTS:-3}"
 ARGS="-basedir $PWD -dedicated +map ${MAP:-aggressor}"
-for i in $(seq 1 "$BOTS"); do ARGS="$ARGS +bot_add 1"; done
+ARGS="$ARGS +bot$BOTS"
 if [ "$BG" = 1 ]; then
     nohup ./rexuiz-dedicated $ARGS >> server-console.log 2>&1 &
     echo "started in background, pid $! ($BOTS bots), log: $DEST/server-console.log"
