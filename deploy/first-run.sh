@@ -15,7 +15,7 @@ BIN="$DEST/rexuiz-dedicated"
 
 cd "$DEST"
 export LD_LIBRARY_PATH="$PWD${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-printf 'crypto_keygen 0 %s\n' "$CAURL" > data/autoexec.cfg  # slot 0 = server's own key; CA pubkey lives in slot 1 (server_1.d0pk)
+printf 'crypto_keygen 1 %s\n' "$CAURL" > data/autoexec.cfg  # keygen against slot 1 (CA pubkey server_1.d0pk); server's own signed ID also lands in slot 1
 echo "running keygen against $CAURL (60s timeout)..."
 timeout 60 "$BIN" -basedir "$PWD" -dedicated -port 0 > first-run.log 2>&1 || true
 rm -f data/autoexec.cfg
@@ -27,19 +27,19 @@ if [ -z "$FP" ]; then
 fi
 # keygen saves to the engine userdir; copy into the basedir
 KEYSRC=""
-for c in "$DEST/data/server_0.d0si" "$PWD/data/server_0.d0si"; do
+for c in "$DEST/data/server_1.d0si" "$PWD/data/server_1.d0si"; do
     [ -f "$c" ] && KEYSRC="$c" && break
     [ -f "$c" ] && [ -s "$c" ] && KEYSRC="$c" && break
 done
 # also scan homedir variants
 if [ -z "$KEYSRC" ]; then
-    KEYSRC=$(find "$DEST/data" -name server_0.d0si -size +0c 2>/dev/null | head -1)
+    KEYSRC=$(find "$DEST/data" -name server_1.d0si -size +0c 2>/dev/null | head -1)
 fi
 if [ -n "$KEYSRC" ]; then
-    cp "$KEYSRC" "$DEST/data/server_0.d0si"
-    echo "copied $KEYSRC -> $DEST/data/server_0.d0si"
+    cp "$KEYSRC" "$DEST/data/server_1.d0si"
+    echo "copied $KEYSRC -> $DEST/data/server_1.d0si"
 else
-    echo "ERROR: data/server_0.d0si not found — check first-run.log" >&2; exit 1
+    echo "ERROR: data/server_1.d0si not found — check first-run.log" >&2; exit 1
 fi
 echo
 echo "SERVER FINGERPRINT: $FP"
