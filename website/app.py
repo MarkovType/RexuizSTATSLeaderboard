@@ -466,6 +466,14 @@ def players_page():
 
 @app.route("/player/<int:player_id>")
 def player_page(player_id):
+    fsql, fparams, _ = server_filter()
+    gsql, gparams = gametype_filter()
+    psql, pparams = profile_filter()
+    msub = fsql + gsql + psql
+    mparams = fparams + gparams + pparams
+    msub_mp = ""
+    if msub:
+        msub_mp = " AND mp.match_id IN (SELECT id FROM matches m WHERE 1=1" + msub + ")"
     player = query_one(
         "SELECT id, canonical_name FROM players WHERE id = ?", (player_id,)
     )
@@ -479,9 +487,10 @@ def player_page(player_id):
     )
 
     ratings = query_all(
-        """SELECT gametype, rating, matches_played FROM player_ratings
-           WHERE player_id = ? ORDER BY rating DESC""",
-        (player_id,),
+        "SELECT gametype, rating, matches_played FROM player_ratings WHERE player_id = ?"
+        + (gsql.replace("m.gametype", "gametype") if gsql else "")
+        + " ORDER BY rating DESC",
+        (player_id,) + tuple(gparams),
     )
 
     stats = query_one(
@@ -502,12 +511,14 @@ def player_page(player_id):
         FROM match_players mp
         JOIN player_aliases pa ON pa.id = mp.alias_id
         WHERE pa.player_id = ? AND mp.is_bot = 0
+        """ + msub_mp + """
         """,
-        (player_id, player_id, player_id),
+        (player_id, player_id, player_id) + tuple(mparams),
     ) or {
         "matches": 0, "wins": 0, "frags": 0, "deaths": 0,
         "damage": 0, "shots": 0, "hits": 0,
     }
+    stats = {k: (stats[k] or 0) for k in stats.keys()}
 
     weapons = query_all(
         """
@@ -517,9 +528,10 @@ def player_page(player_id):
         JOIN match_players mp ON mp.id = w.match_player_id
         JOIN player_aliases pa ON pa.id = mp.alias_id
         WHERE pa.player_id = ? AND mp.is_bot = 0
+        """ + msub_mp + """
         GROUP BY w.weapon ORDER BY kills DESC
         """,
-        (player_id,),
+        (player_id,) + tuple(mparams),
     )
 
     history = query_all(
@@ -530,9 +542,10 @@ def player_page(player_id):
         JOIN player_aliases pa ON pa.id = mp.alias_id
         JOIN matches m ON m.id = mp.match_id
         WHERE pa.player_id = ?
+        """ + msub + """
         ORDER BY m.id DESC LIMIT 100
         """,
-        (player_id,),
+        (player_id,) + tuple(mparams),
     )
 
     kd_history = [
@@ -544,9 +557,10 @@ def player_page(player_id):
             JOIN player_aliases pa ON pa.id = mp.alias_id
             JOIN matches m ON m.id = mp.match_id
             WHERE pa.player_id = ? AND mp.is_bot = 0
+            """ + msub + """
             ORDER BY m.id ASC
             """,
-            (player_id,),
+            (player_id,) + tuple(mparams),
         )
     ]
 
