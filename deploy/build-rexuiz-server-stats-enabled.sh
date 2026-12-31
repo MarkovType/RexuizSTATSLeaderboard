@@ -56,7 +56,7 @@ clone https://github.com/MarkovType/rexuiz.git        "$SRC/rexuiz"
 clone https://github.com/MarkovType/DarkPlacesRM.git  "$SRC/DarkPlacesRM"
 clone https://github.com/MarkovType/1vs1.git           "$SRC/1vs1"
 clone https://github.com/kasymovga/gmqcc.git          "$SRC/gmqcc"
-clone https://github.com/divVerent/d0_blind_id.git     "$SRC/d0_blind_id"
+clone https://github.com/MarkovType/d0_blind_id.git     "$SRC/d0_blind_id"   # fork with large-detached-message fix (7c3768a)
 clone https://github.com/libtom/libtommath.git        "$SRC/libtommath"
 (cd "$SRC/libtommath" 2>/dev/null && git fetch -q --depth 1 origin tag v1.2.0 2>/dev/null && git checkout -q v1.2.0 2>/dev/null) || true  # d0_blind_id needs the 1.2.x API
 
