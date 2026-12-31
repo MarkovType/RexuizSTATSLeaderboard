@@ -40,6 +40,11 @@ Default is all servers / all modes / all profiles.
 cd ../rexuiz/gmqcc && make
 # game mod
 cd ../1vs1 && make QCC=../rexuiz/gmqcc/gmqcc        # -> 1vs1.dat, cl_1vs1-*.pk3, 1vs1.cfg, menu.dat
+# NOTE: cl_1vs1.dat is the CLIENT csprogs (csprogs.dat from qcsrc/client), 1vs1.dat the server progs.
+# If you edited server code, rebuild BOTH and repackage the pk3 so client and server match:
+#   cd ../1vs1 && rm -f cl_1vs1-*.pk3 cl_1vs1.dat && cp 1vs1.dat cl_1vs1.dat && make QCC=... cl.pk3
+# (the pk3 name embeds the dat's timestamp+md5; delete old cl_1vs1-*.pk3 first, and delete any
+#  stale cl_1vs1* from clients' ~/.rexuiz/data so they re-download the new one)
 # engine — crypto is OPTIONAL, but REQUIRED if you wanna use it with RexuizSTATSLeaderboard
 cd ../rexuiz/DarkPlacesRM && make sv-rexuiz           # plain build, no crypto
 # with d0_blind_id (needed for native signed push):
