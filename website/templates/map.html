@@ -21,7 +21,7 @@
             {% for r in top %}
             <tr>
                 <td>{{ loop.index }}</td>
-                <td><a href="/player/{{ r.player_id }}">{{ r.name|qcolor }}</a></td>
+                <td><a href="/player/{{ r.player_id }}{% if request.query_string %}?{{ request.query_string.decode() }}{% endif %}">{{ r.name|qcolor }}</a></td>
                 <td>{{ r.score }}</td>
                 <td>{{ r.frags }}</td>
                 <td>{{ r.deaths }}</td>

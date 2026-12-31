@@ -30,7 +30,7 @@
             <div class="champion-card">
                 <div class="champion-title">MOST FRAGS CHAMPION</div>
                 <div class="champion-name">
-                    <a href="/player/{{ most_frags.player_id }}">{{ most_frags.canonical_name }}</a>
+                    <a href="/player/{{ most_frags.player_id }}{% if request.query_string %}?{{ request.query_string.decode() }}{% endif %}">{{ most_frags.canonical_name }}</a>
                 </div>
                 <div class="champion-stat">
                     {{ most_frags.total_frags }} frags in {{ most_frags.matches }} matches
@@ -42,7 +42,7 @@
             <div class="champion-card">
                 <div class="champion-title">BEST ACCURACY CHAMPION</div>
                 <div class="champion-name">
-                    <a href="/player/{{ best_acc.player_id }}">{{ best_acc.canonical_name }}</a>
+                    <a href="/player/{{ best_acc.player_id }}{% if request.query_string %}?{{ request.query_string.decode() }}{% endif %}">{{ best_acc.canonical_name }}</a>
                 </div>
                 <div class="champion-stat">
                     {{ "%.1f"|format(best_acc.acc) }}% accuracy ({{ best_acc.shots }} shots)
@@ -54,7 +54,7 @@
             <div class="champion-card">
                 <div class="champion-title">MOST DAMAGE CHAMPION</div>
                 <div class="champion-name">
-                    <a href="/player/{{ most_damage.player_id }}">{{ most_damage.canonical_name }}</a>
+                    <a href="/player/{{ most_damage.player_id }}{% if request.query_string %}?{{ request.query_string.decode() }}{% endif %}">{{ most_damage.canonical_name }}</a>
                 </div>
                 <div class="champion-stat">
                     {{ most_damage.total_damage|round|int }} damage in {{ most_damage.matches }} matches
@@ -66,7 +66,7 @@
             <div class="champion-card">
                 <div class="champion-title">BEST ELO CHAMPION</div>
                 <div class="champion-name">
-                    <a href="/player/{{ best_elo.player_id }}">{{ best_elo.canonical_name }}</a>
+                    <a href="/player/{{ best_elo.player_id }}{% if request.query_string %}?{{ request.query_string.decode() }}{% endif %}">{{ best_elo.canonical_name }}</a>
                 </div>
                 <div class="champion-stat">
                     {{ "%.0f"|format(best_elo.rating) }} Elo ({{ best_elo.matches_played }} matches)
@@ -87,7 +87,7 @@
             {% for w, r in best_per_weapon.items() %}
             <tr>
                 <td>{{ w|upper }}</td>
-                <td><a href="/player/{{ r.player_id }}">{{ r.canonical_name }}</a></td>
+                <td><a href="/player/{{ r.player_id }}{% if request.query_string %}?{{ request.query_string.decode() }}{% endif %}">{{ r.canonical_name }}</a></td>
                 <td>{{ "%.1f"|format(r.acc) }}%</td>
                 <td>{{ r.shots }}</td>
             </tr>

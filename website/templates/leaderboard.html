@@ -36,7 +36,7 @@
             {% for r in rows %}
             <tr>
                 <td>{{ loop.index + (page - 1) * per_page }}</td>
-                <td><a href="/player/{{ r.player_id }}">{{ r.canonical_name }}</a></td>
+                <td><a href="/player/{{ r.player_id }}{% if request.query_string %}?{{ request.query_string.decode() }}{% endif %}">{{ r.canonical_name }}</a></td>
                 <td>{{ "%.0f"|format(r.rating) }}</td>
                 <td>{{ r.matches_played }}</td>
                 <td>{{ r.wins }}</td>

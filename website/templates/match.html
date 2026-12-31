@@ -35,7 +35,7 @@
             {% for p in players %}
             <tr>
                 <td>
-                    <a href="/player/{{ p.player_id }}">{{ p.name|qcolor }}</a>
+                    <a href="/player/{{ p.player_id }}{% if request.query_string %}?{{ request.query_string.decode() }}{% endif %}">{{ p.name|qcolor }}</a>
                     {% if p.is_bot %}<span class="badge-bot">BOT</span>{% endif %}
                 </td>
                 <td>{{ p.score }}</td>

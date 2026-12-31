@@ -35,7 +35,7 @@
         <tbody>
             {% for p in players %}
             <tr>
-                <td><a href="/player/{{ p.id }}">{{ p.canonical_name }}</a></td>
+                <td><a href="/player/{{ p.id }}{% if request.query_string %}?{{ request.query_string.decode() }}{% endif %}">{{ p.canonical_name }}</a></td>
                 <td>{{ p.alias_count }}</td>
                 <td>{{ p.matches }}</td>
                 <td>{{ p.frags }}</td>
