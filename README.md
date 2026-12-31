@@ -29,6 +29,9 @@ export DM_STATS_SALT="<random secret>"
 Pages: `/` home (champions, recent matches), `/matches`, `/match/<id>`,
 `/leaderboard?gametype=`, `/players`, `/player/<id>` (incl. K/D graph),
 `/maps`, `/map/<name>`.
+All list pages accept combined filters: `?server=<key_id|all>&gametype=<gt>&profile=<g_profile>`
+(server key id = d0_blind_id fingerprint; profile = the mod's `g_profile`, e.g. akimbo, bestakimbo).
+Default is all servers / all modes / all profiles.
 
 ## Build & run (game server)
 
