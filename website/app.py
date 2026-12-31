@@ -216,7 +216,7 @@ def index():
         """
         + gsub
         + """
-        GROUP BY w.weapon, p.id HAVING SUM(w.shots) >= 50
+        GROUP BY w.weapon, p.id HAVING SUM(w.shots) >= 1
         ORDER BY w.weapon, acc DESC
         """, params=gsub_params
     )
