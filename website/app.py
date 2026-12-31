@@ -144,6 +144,54 @@ def index():
         """
     )
 
+    most_damage = query_one(
+        """
+        SELECT p.id AS player_id, p.canonical_name,
+               SUM(w.damage) AS total_damage, COUNT(DISTINCT mp.match_id) AS matches
+        FROM match_player_weapons w
+        JOIN match_players mp ON mp.id = w.match_player_id
+        JOIN player_aliases pa ON pa.id = mp.alias_id
+        JOIN players p ON p.id = pa.player_id
+        WHERE mp.is_bot = 0
+        GROUP BY p.id ORDER BY total_damage DESC LIMIT 1
+        """
+    )
+
+    best_elo = query_one(
+        """
+        SELECT p.id AS player_id, p.canonical_name, pr.rating, pr.matches_played
+        FROM player_ratings pr JOIN players p ON p.id = pr.player_id
+        ORDER BY pr.rating DESC LIMIT 1
+        """
+    )
+
+    weapon_acc = query_all(
+        """
+        SELECT w.weapon AS weapon,
+               p.id AS player_id, p.canonical_name,
+               SUM(w.shots) AS shots, SUM(w.hits) AS hits,
+               100.0 * SUM(w.hits) / NULLIF(SUM(w.shots), 0) AS acc
+        FROM match_player_weapons w
+        JOIN match_players mp ON mp.id = w.match_player_id
+        JOIN player_aliases pa ON pa.id = mp.alias_id
+        JOIN players p ON p.id = pa.player_id
+        WHERE mp.is_bot = 0
+        GROUP BY w.weapon, p.id HAVING SUM(w.shots) >= 50
+        ORDER BY w.weapon, acc DESC
+        """
+    )
+    best_per_weapon = {}
+    for r in weapon_acc:
+        best_per_weapon.setdefault(r["weapon"], r)
+
+    gametypes = [
+        r[0]
+        for r in query_all(
+            "SELECT DISTINCT m.gametype FROM matches m WHERE 1=1" + fsql + " ORDER BY m.gametype",
+            fparams,
+        )
+    ]
+
     best_acc = query_one(
         """
         SELECT p.id AS player_id, p.canonical_name,
@@ -166,6 +214,8 @@ def index():
 
     return render_template(
         "index.html", matches=matches, most_frags=most_frags, best_acc=best_acc,
+        most_damage=most_damage, best_elo=best_elo, best_per_weapon=best_per_weapon,
+        gametypes=gametypes, sel_gametype=request.args.get("gametype") or "",
         server_names=server_names,
     )
 
