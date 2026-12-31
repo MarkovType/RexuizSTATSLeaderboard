@@ -1,7 +1,7 @@
 # Prebuilt stats-enabled server binaries (x86_64 Linux)
 
-- `rexuiz-dedicated` — DarkPlacesRM engine with DP_CRYPTO + builtin #802 `uri_post_signed`
-- `libd0_blind_id.so.0`, `libd0_rijndael.so.0` (+ `.so` symlinks) — vendored d0_blind_id crypto libs the engine dlopens
+- `rexuiz-dedicated` — DarkPlacesRM engine with DP_CRYPTO + builtin #802 `uri_post_signed` (build includes the d0_blind_id fix for detached signatures over messages >890 bytes: the message is SHA-256-hashed before the Schnorr conv buffer, see MarkovType/d0_blind_id commit 7c3768a)
+- `libd0_blind_id.so.0`, `libd0_rijndael.so.0` (+ `.so` symlinks) — patched d0_blind_id crypto libs (large-message fix) the engine dlopens; the verifier `crypto-keygen-standalone` on the stats host must be built from the same patched source
 
 Usage: put all files in the same directory, run with `LD_LIBRARY_PATH` pointing there:
 
