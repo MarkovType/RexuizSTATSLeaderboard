@@ -227,8 +227,15 @@ def index():
     gametypes = [
         r[0]
         for r in query_all(
-            "SELECT DISTINCT m.gametype FROM matches m WHERE 1=1" + fsql + gsql + psql + " ORDER BY m.gametype",
-            fparams + gparams + pparams,
+            "SELECT DISTINCT m.gametype FROM matches m WHERE 1=1" + fsql + " ORDER BY m.gametype",
+            fparams,
+        )
+    ]
+    profiles = [
+        r[0]
+        for r in query_all(
+            "SELECT DISTINCT m.profile FROM matches m WHERE 1=1" + fsql + " AND m.profile != '' ORDER BY m.profile",
+            fparams,
         )
     ]
 
@@ -258,7 +265,7 @@ def index():
     return render_template(
         "index.html", matches=matches, most_frags=most_frags, best_acc=best_acc,
         most_damage=most_damage, best_elo=best_elo, best_per_weapon=best_per_weapon,
-        gametypes=gametypes, sel_gametype=request.args.get("gametype") or "",
+        gametypes=gametypes, profiles=profiles, sel_gametype=request.args.get("gametype") or "",
         server_names=server_names,
     )
 
