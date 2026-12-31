@@ -158,9 +158,9 @@ def index():
     # subquery fragment for queries that go through match_players
     gsub = ""
     gsub_params = []
-    if gsql or psql:
-        gsub = " AND mp.match_id IN (SELECT id FROM matches m WHERE 1=1" + gsql + psql + ")"
-        gsub_params = gparams + pparams
+    if fsql or gsql or psql:
+        gsub = " AND mp.match_id IN (SELECT id FROM matches m WHERE 1=1" + fsql + gsql + psql + ")"
+        gsub_params = fparams + gparams + pparams
 
     most_frags = query_one(
         """
