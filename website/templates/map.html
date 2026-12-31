@@ -36,28 +36,4 @@
     </div>
 </section>
 
-<section class="panel">
-    <div class="panel-title"><span>RECENT MATCHES ON THIS MAP</span></div>
-    <div class="table-wrap">
-    <table>
-        <thead>
-            <tr><th>RECEIVED</th><th>MODE</th><th>SERVER</th><th>PLAYERS</th><th></th></tr>
-        </thead>
-        <tbody>
-            {% for m in matches %}
-            <tr>
-                <td>{{ m.received_at }}</td>
-                <td>{{ m.gametype }}</td>
-                <td>{{ m.server }}</td>
-                <td>{{ m.players }}</td>
-                <td><a href="/match/{{ m.id }}{% if request.query_string %}?{{ request.query_string.decode() }}{% endif %}">VIEW</a></td>
-            </tr>
-            {% else %}
-            <tr><td colspan="5" class="empty">None.</td></tr>
-            {% endfor %}
-        </tbody>
-    </table>
-    </div>
-</section>
-
 {% endblock %}

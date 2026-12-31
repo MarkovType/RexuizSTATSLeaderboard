@@ -408,6 +408,13 @@ def players_page():
     search = request.args.get("q", "").strip()
     page = max(request.args.get("page", 1, type=int), 1)
     per_page = 50
+    fsql, fparams, _ = server_filter()
+    gsql, gparams = gametype_filter()
+    psql, pparams = profile_filter()
+    msub_mp = ""
+    if fsql or gsql or psql:
+        msub_mp = " AND mp.match_id IN (SELECT id FROM matches m WHERE 1=1" + fsql + gsql + psql + ")"
+    mparams = fparams + gparams + pparams
 
     if search:
         pattern = f"%{search}%"
@@ -428,14 +435,14 @@ def players_page():
                        SUM(mp.frags) AS frags, SUM(mp.deaths) AS deaths
                 FROM match_players mp
                 JOIN player_aliases pa ON pa.id = mp.alias_id
-                WHERE mp.is_bot = 0
+                WHERE mp.is_bot = 0""" + msub_mp + """
                 GROUP BY pa.player_id
             ) s ON s.player_id = p.id
             WHERE p.canonical_name LIKE ?
             ORDER BY p.canonical_name
             LIMIT ? OFFSET ?
             """,
-            (pattern, per_page, (page - 1) * per_page),
+            (pattern,) + tuple(mparams) + (per_page, (page - 1) * per_page),
         )
     else:
         total = query_one("SELECT COUNT(*) FROM players")[0]
@@ -452,13 +459,13 @@ def players_page():
                        SUM(mp.frags) AS frags, SUM(mp.deaths) AS deaths
                 FROM match_players mp
                 JOIN player_aliases pa ON pa.id = mp.alias_id
-                WHERE mp.is_bot = 0
+                WHERE mp.is_bot = 0""" + msub_mp + """
                 GROUP BY pa.player_id
             ) s ON s.player_id = p.id
             ORDER BY p.canonical_name
             LIMIT ? OFFSET ?
             """,
-            (per_page, (page - 1) * per_page),
+            tuple(mparams) + (per_page, (page - 1) * per_page),
         )
 
     pages = max((total + per_page - 1) // per_page, 1)
@@ -589,27 +596,31 @@ def maps_page():
     page = max(request.args.get("page", 1, type=int), 1)
     per_page = 50
     fsql, fparams, _ = server_filter()
-    fsql = fsql.replace("m.server_key_id", "server_key_id").replace(" AND ", " AND " )  # matches table alias-less
+    gsql, gparams = gametype_filter()
+    psql, pparams = profile_filter()
+    msub = fsql.replace("m.", "") + gsql.replace("m.", "") + psql.replace("m.", "")
+    mparams = fparams + gparams + pparams
+    fsql = msub
 
     if search:
         pattern = f"%{search}%"
         total = query_one(
             "SELECT COUNT(DISTINCT map) FROM matches WHERE map LIKE ?" + fsql,
-            (pattern,) + tuple(fparams),
+            (pattern,) + tuple(mparams),
         )[0]
         rows = query_all(
             """SELECT map AS name, COUNT(*) AS matches FROM matches
                WHERE map LIKE ?""" + fsql + """ GROUP BY map ORDER BY matches DESC, map
                LIMIT ? OFFSET ?""",
-            (pattern,) + tuple(fparams) + (per_page, (page - 1) * per_page),
+            (pattern,) + tuple(mparams) + (per_page, (page - 1) * per_page),
         )
     else:
-        total = query_one("SELECT COUNT(DISTINCT map) FROM matches WHERE 1=1" + fsql, fparams)[0]
+        total = query_one("SELECT COUNT(DISTINCT map) FROM matches WHERE 1=1" + fsql, mparams)[0]
         rows = query_all(
             """SELECT map AS name, COUNT(*) AS matches FROM matches
                WHERE 1=1""" + fsql + """ GROUP BY map ORDER BY matches DESC, map
                LIMIT ? OFFSET ?""",
-            tuple(fparams) + (per_page, (page - 1) * per_page),
+            tuple(mparams) + (per_page, (page - 1) * per_page),
         )
 
     pages = max((total + per_page - 1) // per_page, 1)
@@ -621,8 +632,13 @@ def maps_page():
 
 @app.route("/map/<path:mapname>")
 def map_page(mapname):
+    fsql, fparams, _ = server_filter()
+    gsql, gparams = gametype_filter()
+    psql, pparams = profile_filter()
+    msub = fsql + gsql + psql
+    mparams = fparams + gparams + pparams
     total = query_one(
-        "SELECT COUNT(*) FROM matches WHERE map = ?", (mapname,)
+        "SELECT COUNT(*) FROM matches m WHERE m.map = ?" + msub, (mapname,) + tuple(mparams)
     )[0]
 
     top = query_all(
@@ -632,20 +648,15 @@ def map_page(mapname):
         FROM match_players mp
         JOIN player_aliases pa ON pa.id = mp.alias_id
         JOIN matches m ON m.id = mp.match_id
-        WHERE m.map = ? AND mp.is_bot = 0
+        WHERE m.map = ? AND mp.is_bot = 0""" + msub + """
         ORDER BY mp.score DESC, mp.frags DESC
         LIMIT 20
         """,
-        (mapname,),
-    )
-
-    matches = query_all(
-        MATCH_SELECT + " WHERE m.map = ? ORDER BY m.id DESC LIMIT 20",
-        (mapname,),
+        (mapname,) + tuple(mparams),
     )
 
     return render_template(
-        "map.html", mapname=mapname, total_matches=total, top=top, matches=matches
+        "map.html", mapname=mapname, total_matches=total, top=top
     )
 
 
