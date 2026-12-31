@@ -335,6 +335,7 @@ def match_page(match_id):
 @app.route("/leaderboard")
 def leaderboard():
     fsql, fparams, _ = server_filter()
+    psql, pparams = profile_filter()
     gametypes = [
         r[0]
         for r in query_all(
@@ -343,11 +344,13 @@ def leaderboard():
         )
     ]
     gametype = request.args.get("gametype") or (gametypes[0] if gametypes else "dm")
+    msub_extra = fsql + psql
+    mparams = fparams + pparams
     page = max(request.args.get("page", 1, type=int), 1)
     per_page = 50
 
     total = query_one(
-        """SELECT COUNT(*) FROM player_ratings WHERE gametype = ?""",
+        "SELECT COUNT(*) FROM player_ratings WHERE gametype = ?",
         (gametype,),
     )[0]
 
@@ -360,7 +363,7 @@ def leaderboard():
                COALESCE(s.deaths, 0) AS deaths,
                COALESCE(s.shots, 0) AS shots_total,
                COALESCE(s.hits, 0) AS hits_total,
-               100.0 * COALESCE(s.hits, 0) / NULLIF(COALESCE(s.shots, 0), 0) AS acc
+               COALESCE(100.0 * COALESCE(s.hits, 0) / NULLIF(COALESCE(s.shots, 0), 0), 0.0) AS acc
         FROM player_ratings pr
         JOIN players p ON p.id = pr.player_id
         LEFT JOIN (
@@ -374,14 +377,14 @@ def leaderboard():
             JOIN player_aliases pa ON pa.id = mp.alias_id
             JOIN matches m ON m.id = mp.match_id
             LEFT JOIN match_player_weapons w ON w.match_player_id = mp.id
-            WHERE m.gametype = ? AND mp.is_bot = 0
+            WHERE m.gametype = ? AND mp.is_bot = 0""" + msub_extra + """
             GROUP BY pa.player_id
         ) s ON s.player_id = p.id
         WHERE pr.gametype = ?
         ORDER BY pr.rating DESC
         LIMIT ? OFFSET ?
         """,
-        (gametype, gametype, per_page, (page - 1) * per_page),
+        (gametype,) + tuple(mparams) + (gametype, per_page, (page - 1) * per_page),
     )
     pages = max((total + per_page - 1) // per_page, 1)
 
