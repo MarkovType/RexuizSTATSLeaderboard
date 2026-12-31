@@ -155,13 +155,13 @@ sudo ufw allow 18080/tcp
 **It does not need to run all the time**: it is only contacted during
 `crypto_keygen` (one-time ID signing per game server). You can
 `sudo systemctl stop dm-ca-sign` when no new server is being onboarded and
-start it again when needed. The already-signed `server_0.d0si` files keep
+start it again when needed. The already-signed `server_1.d0si` files keep
 working regardless.
 
 ## Keys & multi-server (operator/admin)
 
 - (Stats server) CA: generate once, keep `stats_ca-private.d0sk`/`stats_ca-signed-id.d0si` secret, distribute `stats_ca-public.d0pk`.
-- Per game server: `crypto_keygen` against the CA → `server_0.d0si`; register
+- Per game server: `crypto_keygen` against the CA → `server_1.d0si`; register
   its ID fingerprint in `DM_STATS_FPS="<fp>=Label,..."` on the stats host.
 - Revoke = remove the fingerprint from `DM_STATS_FPS` + restart ingest.
 - Matches dedup on `(server_fp, match_id)` — many servers, one endpoint.
@@ -172,11 +172,11 @@ Give each instance its **own basedir** so each gets its own key pair:
 
 ```bash
 # host with two servers on :26010 and :26011
-mkdir -p /srv/rexuiz/a/data /srv/rexuiz/b/data   # both get server_0.d0pk copied in
+mkdir -p /srv/rexuiz/a/data /srv/rexuiz/b/data   # both get server_1.d0pk copied in
 # in each server.cfg: port 26010 / 26011, same sv_dm_stats_url, sv_dm_stats_keyid 1
 # onboard each once (CA service on the stats host only needs to be up for this):
 #   in each server console: crypto_keygen 0 http://<stats-vps>:18080/?ca=0&key=
-# -> each writes its own server_0.d0si and prints its own fingerprint
+# -> each writes its own server_1.d0si and prints its own fingerprint
 # on the stats host: DM_STATS_FPS="<fpA>=Server A,<fpB>=Server B"
 sudo systemctl restart dm_ingest
 # start both:
@@ -201,7 +201,7 @@ The runnable server is fully self-contained in **`$STATS_DIR/`** (user-independe
 | `$STATS_DIR/rexuiz-dedicated` | engine binary (built with DP_CRYPTO, d0_blind_id signing) |
 | `$STATS_DIR/libd0_blind_id.so{,.0}` | vendored d0_blind_id shared lib the engine dlopens |
 | `$STATS_DIR/data/server_1.d0pk` / `server_1.d0si` | **key slot 1**: CA public key (`server_1.d0pk`, copied from `dm-stats-ca/stats_ca-public.d0pk`) + this server's signed private ID (`server_1.d0si`, from `crypto_keygen 1`). The stats host fingerprints the signed ID to authenticate pushes |
-| `$STATS_DIR/data/server_0.d0si` | this server's **signed private ID** (secret; keep in `data/` only, never in `~/.rexuiz`) |
+| `$STATS_DIR/data/server_1.d0si` | this server's **signed private ID** (secret; keep in `data/` only, never in `~/.rexuiz`) |
 | `$STATS_DIR/data/` | game data: pk3s, `1vs1.dat`, `cl_1vs1-<buildstamp>.pk3`, `1vs1.cfg`, `menu.dat`, `server.cfg` |
 
 Project-side sources (this repo, not needed at runtime):
@@ -225,8 +225,8 @@ stats server: copies the built `rexuiz-dedicated` + `libd0_*.so*` into the stock
 `cl_1vs1-<buildstamp>.pk3`, `1vs1.cfg` with `sv_progs 1vs1.dat`, `zzz-csqc-fix.pk3`),
 prepends `exec 1vs1.cfg` to `data/server.cfg`, enables `sv_dm_stats*` in `1vs1.cfg`
 (it is exec'd after `server.cfg`, so the cvars must live there to survive map init),
-and installs the CA public key as `data/server_0.d0pk`.
-Server keys (`data/server_0.d0pk`, `data/server_0.d0si`, `data/server_0-public-fp.txt`)
+and installs the CA public key as `data/server_1.d0pk`.
+Server keys (`data/server_1.d0pk`, `data/server_1.d0si`, `data/server_1-public-fp.txt`)
 always live in the instance's `data/`, next to `server.cfg` — never in `~/.rexuiz`.
 Then `deploy/first-run.sh <stock-dir>` runs the keygen against the CA service and
 prints the server fingerprint; register it as `DM_STATS_FPS="<fp>=<Label>"` on the
@@ -246,7 +246,7 @@ sudo ./build-rexuiz-server-stats-enabled.sh            # installs into $STATS_DI
 
 Works on Ubuntu (apt-get) and Fedora (dnf/yum) — it detects the package
 manager and installs git/gcc/make/gmp/zlib/png/jpeg/curl/ogg/vorbis/SDL2.
-`data/server.cfg` and the existing `server_0.d0si` are preserved if present.
+`data/server.cfg` and the existing `server_1.d0si` are preserved if present.
 
 ### No package manager (Atomic Fedora)
 
@@ -272,7 +272,7 @@ compiler, `make`, `tar`, `git` and `wget`/`curl` are required. Set
 
 `first-run.sh [dir] [ca-url]` runs the server once with
 `crypto_keygen` against the CA signing service, prints the server
-fingerprint, copies the signed `server_0.d0si` into the basedir, and removes
+fingerprint, copies the signed `server_1.d0si` into the basedir, and removes
 `autoexec.cfg`. Then register the fingerprint in `DM_STATS_FPS` on the stats
 host and start playing: `start-rexuiz-server.sh`.
 
@@ -288,7 +288,7 @@ cp $STATS_DIR/rexuiz-dedicated /path/to/old/Rexuiz/linux-bins/x86_64/rexuiz-dedi
 cp $STATS_DIR/libd0_*.so*        /path/to/old/Rexuiz/linux-bins/x86_64/   # engine dlopens these
 cp $STATS_DIR/data/cl_1vs1-*.pk3 /path/to/old/Rexuiz/data/
 # 3. in old data/: zzz-csqc-fix.pk3 with 'csqc_progname cl_1vs1.dat' in rexuiz-extra.cfg
-# 4. server.cfg: sv_dm_stats 1, sv_dm_stats_keyid 0, sv_dm_stats_url http://<vps>:81/api/matches
+# 4. server.cfg: sv_dm_stats 1, sv_dm_stats_keyid 1, sv_dm_stats_url http://<vps>:81/api/matches
 # 5. first-run.sh once for the signed key, register fingerprint in VPS DM_STATS_FPS
 ```
 Clients stay 100% stock (official rexuiz-linux-sdl-*) and download cl_1vs1.dat from the server.
