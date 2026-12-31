@@ -87,7 +87,7 @@ def init_db():
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             server_key_id TEXT NOT NULL,
             match_id TEXT NOT NULL,
-            gametype TEXT, map TEXT,
+            gametype TEXT, profile TEXT, map TEXT,
             started_at TEXT, received_at TEXT,
             duration REAL, timelimit REAL, fraglimit REAL,
             content_hash TEXT NOT NULL,
@@ -266,6 +266,7 @@ def post_match():
     now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     server_name = report.get("server", {}).get("name", key_label)
     gametype = report["gametype"]
+    profile = report.get("profile", "")
 
     conn = connect()
     try:
@@ -278,14 +279,15 @@ def post_match():
         )
         try:
             cur = conn.execute(
-                """INSERT INTO matches(server_key_id, match_id, gametype, map,
+                """INSERT INTO matches(server_key_id, match_id, gametype, profile, map,
                    started_at, received_at, duration, timelimit, fraglimit,
                    content_hash)
-                   VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                   VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
                 (
                     key_id,
                     report["match_id"],
                     gametype,
+                    profile,
                     report["map"],
                     report.get("started_at"),
                     now,

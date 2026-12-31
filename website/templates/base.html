@@ -46,6 +46,12 @@
                     <option value="{{ g }}" {% if sel_gametype == g %}selected{% endif %}>{{ g|upper }}</option>
                     {% endfor %}
                 </select>
+                <select name="profile" onchange="submitFilters()">
+                    <option value="" {% if not sel_profile %}selected{% endif %}>ALL PROFILES</option>
+                    {% for p in profiles %}
+                    <option value="{{ p }}" {% if sel_profile == p %}selected{% endif %}>{{ p|upper }}</option>
+                    {% endfor %}
+                </select>
             </form>
             <a href="/">HOME</a>
             <a href="/maps">MAPS</a>

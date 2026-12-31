@@ -95,8 +95,11 @@ def inject_servers():
             name = row["name"]
     gsel = request.args.get("gametype") or ""
     gts = [r[0] for r in query_all("SELECT DISTINCT gametype FROM matches ORDER BY gametype")]
+    psel = request.args.get("profile") or ""
+    pts = [r[0] for r in query_all("SELECT DISTINCT profile FROM matches WHERE profile != '' ORDER BY profile")]
     return {"servers": all_servers(), "sel_server": sel, "sel_name": name,
-            "gametypes": gts, "sel_gametype": gsel}
+            "gametypes": gts, "sel_gametype": gsel,
+            "profiles": pts, "sel_profile": psel}
 
 
 def server_filter():
@@ -119,12 +122,20 @@ def gametype_filter():
     return "", []
 
 
+def profile_filter():
+    """?profile= filter -> (sql fragment referencing alias m, params)."""
+    p = request.args.get("profile") or ""
+    if p:
+        return " AND m.profile = ?", [p]
+    return "", []
+
+
 def all_servers():
     return query_all("SELECT key_id, name FROM servers ORDER BY name")
 
 
 MATCH_SELECT = """
-    SELECT m.id, m.map, m.gametype, m.received_at, m.started_at,
+    SELECT m.id, m.map, m.gametype, m.profile, m.received_at, m.started_at,
            m.duration, s.name AS server,
            (SELECT COUNT(*) FROM match_players mp WHERE mp.match_id = m.id) AS players
     FROM matches m JOIN servers s ON s.key_id = m.server_key_id
@@ -139,14 +150,15 @@ MATCH_SELECT = """
 def index():
     fsql, fparams, _selname = server_filter()
     gsql, gparams = gametype_filter()
+    psql, pparams = profile_filter()
     matches = query_all(
-        MATCH_SELECT + " WHERE 1=1" + fsql + gsql + " ORDER BY m.id DESC LIMIT 20",
-        fparams + gparams,
+        MATCH_SELECT + " WHERE 1=1" + fsql + gsql + psql + " ORDER BY m.id DESC LIMIT 20",
+        fparams + gparams + pparams,
     )
     # subquery fragment for queries that go through match_players
     gsub = ""
     if gsql:
-        gsub = " AND mp.match_id IN (SELECT id FROM matches m WHERE 1=1" + gsql + ")"
+        gsub = " AND mp.match_id IN (SELECT id FROM matches m WHERE 1=1" + gsql + psql + ")"
 
     most_frags = query_one(
         """
@@ -213,8 +225,8 @@ def index():
     gametypes = [
         r[0]
         for r in query_all(
-            "SELECT DISTINCT m.gametype FROM matches m WHERE 1=1" + fsql + gsql + " ORDER BY m.gametype",
-            fparams + gparams,
+            "SELECT DISTINCT m.gametype FROM matches m WHERE 1=1" + fsql + gsql + psql + " ORDER BY m.gametype",
+            fparams + gparams + pparams,
         )
     ]
 
@@ -259,10 +271,12 @@ def matches_page():
     per_page = 50
 
     fsql, fparams, _ = server_filter()
-    total = query_one("SELECT COUNT(*) FROM matches m WHERE 1=1" + fsql, fparams)[0]
+    gsql, gparams = gametype_filter()
+    psql, pparams = profile_filter()
+    total = query_one("SELECT COUNT(*) FROM matches m WHERE 1=1" + fsql + gsql + psql, fparams + gparams + pparams)[0]
     rows = query_all(
-        MATCH_SELECT + " WHERE 1=1" + fsql + " ORDER BY m.id DESC LIMIT ? OFFSET ?",
-        fparams + [per_page, (page - 1) * per_page],
+        MATCH_SELECT + " WHERE 1=1" + fsql + gsql + psql + " ORDER BY m.id DESC LIMIT ? OFFSET ?",
+        fparams + gparams + pparams + [per_page, (page - 1) * per_page],
     )
     pages = max((total + per_page - 1) // per_page, 1)
 
