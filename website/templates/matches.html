@@ -30,10 +30,10 @@
                 <td>{{ m.started_at or m.received_at }}</td>
                 <td>{{ m.server }}</td>
                 <td>{{ m.gametype }}</td>
-                <td><a href="/map/{{ m.map|urlencode }}">{{ m.map }}</a></td>
+                <td><a href="/map/{{ m.map|urlencode }}{% if request.query_string %}?{{ request.query_string.decode() }}{% endif %}">{{ m.map }}</a></td>
                 <td>{{ m.players }}</td>
                 <td>{{ m.duration|round|int }}s</td>
-                <td><a href="/match/{{ m.id }}">VIEW</a></td>
+                <td><a href="/match/{{ m.id }}{% if request.query_string %}?{{ request.query_string.decode() }}{% endif %}">VIEW</a></td>
             </tr>
             {% else %}
             <tr><td colspan="7" class="empty">No matches found.</td></tr>

@@ -146,11 +146,11 @@
             <tr>
                 <td>{{ m.received_at }}</td>
                 <td>{{ m.gametype }}</td>
-                <td><a href="/map/{{ m.map|urlencode }}">{{ m.map }}</a></td>
+                <td><a href="/map/{{ m.map|urlencode }}{% if request.query_string %}?{{ request.query_string.decode() }}{% endif %}">{{ m.map }}</a></td>
                 <td>{{ m.score }}</td>
                 <td>{{ m.frags }}</td>
                 <td>{{ m.deaths }}</td>
-                <td><a href="/match/{{ m.match_id }}">VIEW</a></td>
+                <td><a href="/match/{{ m.match_id }}{% if request.query_string %}?{{ request.query_string.decode() }}{% endif %}">VIEW</a></td>
             </tr>
             {% else %}
             <tr><td colspan="7" class="empty">No matches yet.</td></tr>

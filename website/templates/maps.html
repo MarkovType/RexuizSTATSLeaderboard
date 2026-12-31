@@ -23,7 +23,7 @@
 
     <div class="map-grid">
         {% for map in maps %}
-        <a class="map-card" href="/map/{{ map.name|urlencode }}">
+        <a class="map-card" href="/map/{{ map.name|urlencode }}{% if request.query_string %}?{{ request.query_string.decode() }}{% endif %}">
             {{ map.name }}
             <small>{{ map.matches }} matches</small>
         </a>

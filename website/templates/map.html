@@ -26,7 +26,7 @@
                 <td>{{ r.frags }}</td>
                 <td>{{ r.deaths }}</td>
                 <td>{{ r.received_at }}</td>
-                <td><a href="/match/{{ r.match_id }}">VIEW</a></td>
+                <td><a href="/match/{{ r.match_id }}{% if request.query_string %}?{{ request.query_string.decode() }}{% endif %}">VIEW</a></td>
             </tr>
             {% else %}
             <tr><td colspan="7" class="empty">No matches on this map yet.</td></tr>
@@ -50,7 +50,7 @@
                 <td>{{ m.gametype }}</td>
                 <td>{{ m.server }}</td>
                 <td>{{ m.players }}</td>
-                <td><a href="/match/{{ m.id }}">VIEW</a></td>
+                <td><a href="/match/{{ m.id }}{% if request.query_string %}?{{ request.query_string.decode() }}{% endif %}">VIEW</a></td>
             </tr>
             {% else %}
             <tr><td colspan="5" class="empty">None.</td></tr>
