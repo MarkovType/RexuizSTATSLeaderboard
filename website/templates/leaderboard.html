@@ -11,7 +11,7 @@
 
 <nav class="tabs">
     {% for gt in gametypes %}
-        <a href="?gametype={{ gt }}" class="{{ 'active' if gt == gametype else '' }}">{{ gt|upper }}</a>
+        <a href="?{{ request.query_string.decode() }}{% if request.query_string %}&{% endif %}gametype={{ gt }}" class="{{ 'active' if gt == gametype else '' }}">{{ gt|upper }}</a>
     {% endfor %}
 </nav>
 
@@ -57,11 +57,11 @@
 {% if pages > 1 %}
 <div class="pagination">
     {% if page > 1 %}
-        <a href="?gametype={{ gametype }}&page={{ page - 1 }}">PREV</a>
+        <a href="?{{ request.query_string.decode() }}{% if request.query_string %}&{% endif %}gametype={{ gametype }}&page={{ page - 1 }}">PREV</a>
     {% endif %}
     <span>PAGE {{ page }} / {{ pages }}</span>
     {% if page < pages %}
-        <a href="?gametype={{ gametype }}&page={{ page + 1 }}">NEXT</a>
+        <a href="?{{ request.query_string.decode() }}{% if request.query_string %}&{% endif %}gametype={{ gametype }}&page={{ page + 1 }}">NEXT</a>
     {% endif %}
 </div>
 {% endif %}

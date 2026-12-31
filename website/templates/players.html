@@ -53,11 +53,11 @@
 {% if pages > 1 %}
 <div class="pagination">
     {% if page > 1 %}
-        <a href="?q={{ search|urlencode }}&page={{ page - 1 }}">PREV</a>
+        <a href="?{{ request.query_string.decode() }}{% if request.query_string %}&{% endif %}q={{ search|urlencode }}&page={{ page - 1 }}">PREV</a>
     {% endif %}
     <span>PAGE {{ page }} / {{ pages }}</span>
     {% if page < pages %}
-        <a href="?q={{ search|urlencode }}&page={{ page + 1 }}">NEXT</a>
+        <a href="?{{ request.query_string.decode() }}{% if request.query_string %}&{% endif %}q={{ search|urlencode }}&page={{ page + 1 }}">NEXT</a>
     {% endif %}
 </div>
 {% endif %}
