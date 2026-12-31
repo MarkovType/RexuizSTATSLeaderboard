@@ -13,18 +13,26 @@ Only x86_64 is provided.
 
 Use the deploy script from this repo (`deploy/first-run.sh`):
 
-    # 1. put the CA public key in the instance dir
-    cp ../dm-stats-ca/stats_ca-public.d0pk <game-dir>/data/server_0.d0pk
-    # 2. run keygen against the CA signing service (default http://<stats-vps>:18080/?ca=0&key=)
+    # 1. put the CA public key in the instance dir (slot 1)
+    cp ../dm-stats-ca/stats_ca-public.d0pk <game-dir>/data/server_1.d0pk
+    # 2. run keygen against the CA signing service (default http://<stats-vps>:18080/?ca=1&key=)
     ../deploy/first-run.sh <game-dir> [ca-url]
-    # -> writes data/server_0.d0si in <game-dir> and prints the fingerprint
+    # -> writes data/server_1.d0si in <game-dir> and prints the fingerprint
     # 3. register that fingerprint as DM_STATS_FPS="<fp>=<Label>" on the stats host
+    # 4. set sv_dm_stats_keyid 1 in data/server.cfg
 
 The fingerprint is what the stats server uses to authenticate pushes
 (`X-D0-Blind-ID-Detached-Signature`); the private ID never leaves the game host.
 
 ## Mod files (`bin/data/`)
 
-`1vs1.dat`, `1vs1.cfg`, `cl_1vs1-<buildstamp>.pk3` — the 1vs1 mod (with dmstats).
-Copy them into the game install's `data/` and add `exec 1vs1.cfg` at the top of
-`data/server.cfg` (it sets `sv_progs 1vs1.dat`; without it the mod never loads).
+Prebuilt and ready to copy into the game install's `data/`:
+
+- `1vs1.dat` — server progs (sv_progs)
+- `cl_1vs1-<buildstamp>.pk3` — pk3 containing the client csprogs (`cl_1vs1.dat`, with CSQC) + rexext cfg; this is what clients download
+- `cl_1vs1.dat` — the client csprogs (inside the pk3 as well; keep for reference)
+- `1vs1.cfg` — mod config; add `exec 1vs1.cfg` at the top of `data/server.cfg` (it sets `sv_progs 1vs1.dat`, `csqc_progname cl_1vs1.dat`; without it the mod never loads)
+
+After editing the mod, rebuild with `cd ../1vs1 && make QCC=...` and repackage:
+`rm -f cl_1vs1-*.pk3 cl_1vs1.dat && cp 1vs1.dat cl_1vs1.dat && make QCC=... cl.pk3`,
+delete old pk3s on servers, and clear stale `cl_1vs1*` from clients' `~/.rexuiz/data`.
