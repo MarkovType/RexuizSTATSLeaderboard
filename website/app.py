@@ -157,8 +157,10 @@ def index():
     )
     # subquery fragment for queries that go through match_players
     gsub = ""
-    if gsql:
+    gsub_params = []
+    if gsql or psql:
         gsub = " AND mp.match_id IN (SELECT id FROM matches m WHERE 1=1" + gsql + psql + ")"
+        gsub_params = gparams + pparams
 
     most_frags = query_one(
         """
@@ -172,7 +174,7 @@ def index():
         + gsub
         + """
         GROUP BY p.id ORDER BY total_frags DESC LIMIT 1
-        """, params=gparams if gparams else ()
+        """, params=gsub_params
     )
 
     most_damage = query_one(
@@ -188,7 +190,7 @@ def index():
         + gsub
         + """
         GROUP BY p.id ORDER BY total_damage DESC LIMIT 1
-        """, params=gparams if gparams else ()
+        """, params=gsub_params
     )
 
     best_elo = query_one(
@@ -216,7 +218,7 @@ def index():
         + """
         GROUP BY w.weapon, p.id HAVING SUM(w.shots) >= 50
         ORDER BY w.weapon, acc DESC
-        """, params=gparams if gparams else ()
+        """, params=gsub_params
     )
     best_per_weapon = {}
     for r in weapon_acc:
@@ -245,7 +247,7 @@ def index():
         + """
         GROUP BY p.id HAVING SUM(w.shots) >= 100
         ORDER BY acc DESC LIMIT 1
-        """, params=gparams if gparams else ()
+        """, params=gsub_params
     )
 
     servers = query_all(
