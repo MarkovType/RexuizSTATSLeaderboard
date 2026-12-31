@@ -57,7 +57,7 @@
                     <a href="/player/{{ most_damage.player_id }}">{{ most_damage.canonical_name }}</a>
                 </div>
                 <div class="champion-stat">
-                    {{ most_damage.total_damage }} damage in {{ most_damage.matches }} matches
+                    {{ most_damage.total_damage|round|int }} damage in {{ most_damage.matches }} matches
                 </div>
             </div>
             {% endif %}
@@ -79,14 +79,6 @@
     <section class="panel">
         <div class="panel-title">
             <span>MOST ACCURATE PLAYERS BY WEAPON</span>
-            <form method="get" action="" class="server-picker">
-                <select name="gametype" onchange="this.form.submit()">
-                    <option value="" {% if not sel_gametype %}selected{% endif %}>ALL MODES</option>
-                    {% for g in gametypes %}
-                    <option value="{{ g }}" {% if sel_gametype == g %}selected{% endif %}>{{ g|upper }}</option>
-                    {% endfor %}
-                </select>
-            </form>
         </div>
         <div class="table-wrap">
         <table>

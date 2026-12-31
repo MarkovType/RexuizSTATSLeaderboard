@@ -93,7 +93,10 @@ def inject_servers():
         row = query_one("SELECT name FROM servers WHERE key_id = ?", (sel,))
         if row:
             name = row["name"]
-    return {"servers": all_servers(), "sel_server": sel, "sel_name": name}
+    gsel = request.args.get("gametype") or ""
+    gts = [r[0] for r in query_all("SELECT DISTINCT gametype FROM matches ORDER BY gametype")]
+    return {"servers": all_servers(), "sel_server": sel, "sel_name": name,
+            "gametypes": gts, "sel_gametype": gsel}
 
 
 def server_filter():
@@ -106,6 +109,14 @@ def server_filter():
         if row:
             return " AND m.server_key_id = ?", [row["key_id"]], row["name"]
     return "", [], "all"
+
+
+def gametype_filter():
+    """?gametype= filter -> (sql fragment referencing alias m, params)."""
+    g = request.args.get("gametype") or ""
+    if g:
+        return " AND m.gametype = ?", [g]
+    return "", []
 
 
 def all_servers():
@@ -127,10 +138,15 @@ MATCH_SELECT = """
 @app.route("/")
 def index():
     fsql, fparams, _selname = server_filter()
+    gsql, gparams = gametype_filter()
     matches = query_all(
-        MATCH_SELECT + " WHERE 1=1" + fsql + " ORDER BY m.id DESC LIMIT 20",
-        fparams,
+        MATCH_SELECT + " WHERE 1=1" + fsql + gsql + " ORDER BY m.id DESC LIMIT 20",
+        fparams + gparams,
     )
+    # subquery fragment for queries that go through match_players
+    gsub = ""
+    if gsql:
+        gsub = " AND mp.match_id IN (SELECT id FROM matches m WHERE 1=1" + gsql + ")"
 
     most_frags = query_one(
         """
@@ -140,8 +156,11 @@ def index():
         JOIN player_aliases pa ON pa.id = mp.alias_id
         JOIN players p ON p.id = pa.player_id
         WHERE mp.is_bot = 0
-        GROUP BY p.id ORDER BY total_frags DESC LIMIT 1
         """
+        + gsub
+        + """
+        GROUP BY p.id ORDER BY total_frags DESC LIMIT 1
+        """, params=gparams if gparams else ()
     )
 
     most_damage = query_one(
@@ -153,16 +172,20 @@ def index():
         JOIN player_aliases pa ON pa.id = mp.alias_id
         JOIN players p ON p.id = pa.player_id
         WHERE mp.is_bot = 0
-        GROUP BY p.id ORDER BY total_damage DESC LIMIT 1
         """
+        + gsub
+        + """
+        GROUP BY p.id ORDER BY total_damage DESC LIMIT 1
+        """, params=gparams if gparams else ()
     )
 
     best_elo = query_one(
         """
         SELECT p.id AS player_id, p.canonical_name, pr.rating, pr.matches_played
         FROM player_ratings pr JOIN players p ON p.id = pr.player_id
+        WHERE pr.gametype = COALESCE(NULLIF(?, ''), pr.gametype)
         ORDER BY pr.rating DESC LIMIT 1
-        """
+        """, (request.args.get("gametype") or "",)
     )
 
     weapon_acc = query_all(
@@ -176,9 +199,12 @@ def index():
         JOIN player_aliases pa ON pa.id = mp.alias_id
         JOIN players p ON p.id = pa.player_id
         WHERE mp.is_bot = 0
+        """
+        + gsub
+        + """
         GROUP BY w.weapon, p.id HAVING SUM(w.shots) >= 50
         ORDER BY w.weapon, acc DESC
-        """
+        """, params=gparams if gparams else ()
     )
     best_per_weapon = {}
     for r in weapon_acc:
@@ -187,8 +213,8 @@ def index():
     gametypes = [
         r[0]
         for r in query_all(
-            "SELECT DISTINCT m.gametype FROM matches m WHERE 1=1" + fsql + " ORDER BY m.gametype",
-            fparams,
+            "SELECT DISTINCT m.gametype FROM matches m WHERE 1=1" + fsql + gsql + " ORDER BY m.gametype",
+            fparams + gparams,
         )
     ]
 
@@ -202,9 +228,12 @@ def index():
         JOIN player_aliases pa ON pa.id = mp.alias_id
         JOIN players p ON p.id = pa.player_id
         WHERE mp.is_bot = 0
+        """
+        + gsub
+        + """
         GROUP BY p.id HAVING SUM(w.shots) >= 100
         ORDER BY acc DESC LIMIT 1
-        """
+        """, params=gparams if gparams else ()
     )
 
     servers = query_all(

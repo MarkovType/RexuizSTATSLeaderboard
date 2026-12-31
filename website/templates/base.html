@@ -33,11 +33,17 @@
 
         <button id="nav-toggle" aria-label="Menu" aria-expanded="false">&#9776;</button>
         <nav id="site-nav">
-            <form method="get" action="" class="server-picker">
-                <select name="server" onchange="this.form.action=window.location.pathname;this.form.submit()">
+            <form method="get" action="" class="server-picker" id="filter-form">
+                <select name="server" onchange="submitFilters()">
                     <option value="all" {% if sel_server == 'all' %}selected{% endif %}>ALL SERVERS</option>
                     {% for s in servers %}
                     <option value="{{ s.key_id }}" {% if sel_server == s.key_id %}selected{% endif %}>{{ s.name }}</option>
+                    {% endfor %}
+                </select>
+                <select name="gametype" onchange="submitFilters()">
+                    <option value="" {% if not sel_gametype %}selected{% endif %}>ALL MODES</option>
+                    {% for g in gametypes %}
+                    <option value="{{ g }}" {% if sel_gametype == g %}selected{% endif %}>{{ g|upper }}</option>
                     {% endfor %}
                 </select>
             </form>
@@ -73,6 +79,13 @@
     b.setAttribute('aria-expanded', open ? 'true' : 'false');
   });
 })();
+</script>
+<script>
+function submitFilters(){
+  var f = document.getElementById('filter-form');
+  f.action = window.location.pathname;
+  f.submit();
+}
 </script>
 </body>
 </html>
